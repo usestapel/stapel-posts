@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.moderation_content",
+  "description": "What a moderator reads about a post: {\"post_id\"} or {\"target_key\"} -> {author_id, title, text, media[], kind, scope_key, created_at, url}. An absent post raises LookupError.",
+  "type": "object",
+  "properties": {
+    "post_id": {"type": ["string", "integer"]},
+    "target_key": {"type": ["string", "integer"]},
+    "target_type": {"type": "string"}
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "errors.es": {
+    "error.400.posts_body_too_long": {
+      "hash": "59eb7cbdb7685cf5",
+      "origin": "llm"
+    },
+    "error.400.posts_cover_not_an_image": {
+      "hash": "89fab00e5de4a251",
+      "origin": "llm"
+    },
+    "error.400.posts_empty_post": {
+      "hash": "6a97e539be2b01d1",
+      "origin": "llm"
+    },
+    "error.400.posts_image_ref_invalid": {
+      "hash": "6f2dfd75f92e980e",
+      "origin": "llm"
+    },
+    "error.400.posts_no_lifecycle": {
+      "hash": "52e9f9764e3482c6",
+      "origin": "llm"
+    },
+    "error.400.posts_title_not_allowed": {
+      "hash": "9ff2b3568425121b",
+      "origin": "llm"
+    },
+    "error.400.posts_title_required": {
+      "hash": "32c6a5b8d754748f",
+      "origin": "llm"
+    },
+    "error.400.posts_too_many_images": {
+      "hash": "463f20638fcb3414",
+      "origin": "llm"
+    },
+    "error.400.posts_unknown_kind": {
+      "hash": "6f4b4fe3a74fbf1e",
+      "origin": "llm"
+    },
+    "error.403.posts_forbidden": {
+      "hash": "b9e164103400f882",
+      "origin": "llm"
+    },
+    "error.403.posts_write_requires_account": {
+      "hash": "8e1abda857bee8f3",
+      "origin": "llm"
+    },
+    "error.404.posts_post_not_found": {
+      "hash": "dba8fb4c58ba2fa2",
+      "origin": "llm"
+    },
+    "error.409.posts_not_editable": {
+      "hash": "2803415a95b021e1",
+      "origin": "llm"
+    },
+    "error.409.posts_transition_not_allowed": {
+      "hash": "d5a2194dfc91a7b7",
+      "origin": "llm"
+    },
+    "error.503.posts_discussion_unavailable": {
+      "hash": "78cf8e9aa6e5db76",
+      "origin": "llm"
+    }
+  },
+  "errors.ru": {
+    "error.400.posts_body_too_long": {
+      "hash": "59eb7cbdb7685cf5",
+      "origin": "llm"
+    },
+    "error.400.posts_cover_not_an_image": {
+      "hash": "89fab00e5de4a251",
+      "origin": "llm"
+    },
+    "error.400.posts_empty_post": {
+      "hash": "6a97e539be2b01d1",
+      "origin": "llm"
+    },
+    "error.400.posts_image_ref_invalid": {
+      "hash": "6f2dfd75f92e980e",
+      "origin": "llm"
+    },
+    "error.400.posts_no_lifecycle": {
+      "hash": "52e9f9764e3482c6",
+      "origin": "llm"
+    },
+    "error.400.posts_title_not_allowed": {
+      "hash": "9ff2b3568425121b",
+      "origin": "llm"
+    },
+    "error.400.posts_title_required": {
+      "hash": "32c6a5b8d754748f",
+      "origin": "llm"
+    },
+    "error.400.posts_too_many_images": {
+      "hash": "463f20638fcb3414",
+      "origin": "llm"
+    },
+    "error.400.posts_unknown_kind": {
+      "hash": "6f4b4fe3a74fbf1e",
+      "origin": "llm"
+    },
+    "error.403.posts_forbidden": {
+      "hash": "b9e164103400f882",
+      "origin": "llm"
+    },
+    "error.403.posts_write_requires_account": {
+      "hash": "8e1abda857bee8f3",
+      "origin": "llm"
+    },
+    "error.404.posts_post_not_found": {
+      "hash": "dba8fb4c58ba2fa2",
+      "origin": "llm"
+    },
+    "error.409.posts_not_editable": {
+      "hash": "2803415a95b021e1",
+      "origin": "llm"
+    },
+    "error.409.posts_transition_not_allowed": {
+      "hash": "d5a2194dfc91a7b7",
+      "origin": "llm"
+    },
+    "error.503.posts_discussion_unavailable": {
+      "hash": "78cf8e9aa6e5db76",
+      "origin": "llm"
+    }
+  }
+}

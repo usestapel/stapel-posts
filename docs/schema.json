@@ -1,0 +1,886 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "",
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/posts/api/v1/posts/": {
+      "get": {
+        "operationId": "posts_list",
+        "description": "The posts of the caller's scope; publish one.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "anchor",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Id to continue after (exclusive)."
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "center",
+                "next",
+                "prev"
+              ]
+            },
+            "description": "Walk direction from the anchor."
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma list of kinds; default every kind the caller may read."
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size, default 20, max 100."
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Only the caller's own posts."
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: past due and not terminal; false: the rest."
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only posts in this lifecycle state."
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostPage"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "posts_create",
+        "description": "The posts of the caller's scope; publish one.\n\n**Permissions:** `IsAuthenticated`",
+        "tags": [
+          "Posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostCreateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PostCreateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PostCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/": {
+      "get": {
+        "operationId": "posts_retrieve",
+        "description": "One post; its author (or a moderator) edits or deletes it.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "operationId": "posts_partial_update",
+        "description": "One post; its author (or a moderator) edits or deletes it.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPostUpdateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPostUpdateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPostUpdateRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "posts_destroy",
+        "description": "One post; its author (or a moderator) edits or deletes it.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/discussion/": {
+      "post": {
+        "operationId": "posts_discussion_create",
+        "description": "Get-or-open the chat room about a post.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/history/": {
+      "get": {
+        "operationId": "posts_history_list",
+        "description": "Every lifecycle move of a post, oldest first.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StateChangeResponse"
+                  }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/transition/": {
+      "post": {
+        "operationId": "posts_transition_create",
+        "description": "Move a post along its kind's lifecycle.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuthorCard": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "avatar": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageObject"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "avatar",
+          "display_name",
+          "user_id"
+        ]
+      },
+      "ContentStatusEnum": {
+        "enum": [
+          "published",
+          "blocked",
+          "deleted"
+        ],
+        "type": "string",
+        "description": "* `published` - Published\n* `blocked` - Blocked\n* `deleted` - Deleted"
+      },
+      "DiscussionResponse": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "created"
+        ]
+      },
+      "ImageMetaStatusEnum": {
+        "enum": [
+          "ok",
+          "partial",
+          "missing"
+        ],
+        "type": "string",
+        "description": "* `ok` - ok\n* `partial` - partial\n* `missing` - missing"
+      },
+      "ImageObject": {
+        "type": "object",
+        "description": "The fleet's one image object (stapel-cdn's describe vocabulary).",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "mime": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "ext": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 16
+          },
+          "bytes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          },
+          "aspect": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "square": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "animated": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "preview_b64": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 16384
+          },
+          "preview_kind": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantMeta"
+            }
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048
+          },
+          "meta_status": {
+            "$ref": "#/components/schemas/ImageMetaStatusEnum"
+          },
+          "meta_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "animated",
+          "aspect",
+          "bytes",
+          "ext",
+          "height",
+          "meta_reason",
+          "meta_status",
+          "mime",
+          "preview_b64",
+          "preview_kind",
+          "ref",
+          "square",
+          "url",
+          "variants",
+          "width"
+        ]
+      },
+      "PatchedPostUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "maxItems": 100
+          },
+          "cover": {
+            "type": "string",
+            "maxLength": 255
+          }
+        }
+      },
+      "PostCreateRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "title": {
+            "type": "string",
+            "default": "",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "default": "",
+            "maxLength": 20000
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "maxItems": 100
+          },
+          "cover": {
+            "type": "string",
+            "default": "",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "PostPage": {
+        "type": "object",
+        "description": "The AnchorPagination envelope of the post list (schema only).",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostResponse"
+            }
+          },
+          "next_anchor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "prev_anchor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "has_next": {
+            "type": "boolean"
+          },
+          "has_prev": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "has_next",
+          "has_prev",
+          "items",
+          "next_anchor",
+          "prev_anchor"
+        ]
+      },
+      "PostResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "scope_key": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "author_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "author": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageObject"
+            }
+          },
+          "cover": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageObject"
+              }
+            ],
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/ContentStatusEnum"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/State"
+              }
+            ],
+            "nullable": true
+          },
+          "state_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "discussable": {
+            "type": "boolean"
+          },
+          "transitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/State"
+            }
+          }
+        },
+        "required": [
+          "author",
+          "author_id",
+          "body",
+          "cover",
+          "created_at",
+          "deletable",
+          "discussable",
+          "due_at",
+          "editable",
+          "edited_at",
+          "id",
+          "images",
+          "kind",
+          "overdue",
+          "scope_key",
+          "state",
+          "state_changed_at",
+          "status",
+          "title",
+          "transitions"
+        ]
+      },
+      "State": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "terminal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "name",
+          "terminal"
+        ]
+      },
+      "StateChangeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "from_state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/State"
+              }
+            ],
+            "nullable": true
+          },
+          "to_state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "actor_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "actor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_id",
+          "created_at",
+          "from_state",
+          "id",
+          "note",
+          "to_state"
+        ]
+      },
+      "TransitionRequest": {
+        "type": "object",
+        "properties": {
+          "to_state": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "note": {
+            "type": "string",
+            "default": "",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "to_state"
+        ]
+      },
+      "VariantMeta": {
+        "type": "object",
+        "description": "One generated variant file (or the original) — mirrors ``VariantMeta``.",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "branch",
+          "height",
+          "tier",
+          "url",
+          "width"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "JWTCookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "stapel_jwt",
+        "description": "JWT token stored in cookie. Login via /auth/admin/ to get the cookie."
+      }
+    }
+  }
+}

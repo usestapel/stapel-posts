@@ -1,0 +1,17 @@
+{
+  "error.400.posts_body_too_long": "El texto supera los {max} caracteres",
+  "error.400.posts_cover_not_an_image": "La portada debe ser una de las imágenes de la publicación",
+  "error.400.posts_empty_post": "Una publicación necesita un título, un texto o al menos una imagen",
+  "error.400.posts_image_ref_invalid": "Esta imagen no es una referencia de subida válida",
+  "error.400.posts_no_lifecycle": "Este tipo de publicación no tiene un estado que cambiar",
+  "error.400.posts_title_not_allowed": "Este tipo de publicación no lleva título",
+  "error.400.posts_title_required": "Este tipo de publicación necesita un título",
+  "error.400.posts_too_many_images": "Una publicación admite como máximo {max} imágenes",
+  "error.400.posts_unknown_kind": "Tipo de publicación desconocido",
+  "error.403.posts_forbidden": "No puedes hacer esto aquí",
+  "error.403.posts_write_requires_account": "Inicia sesión para publicar",
+  "error.404.posts_post_not_found": "Publicación no encontrada",
+  "error.409.posts_not_editable": "Esta publicación ya no se puede editar",
+  "error.409.posts_transition_not_allowed": "El estado no puede pasar de {from_state} a {to_state}",
+  "error.503.posts_discussion_unavailable": "El debate no está disponible por el momento; inténtalo de nuevo en breve"
+}

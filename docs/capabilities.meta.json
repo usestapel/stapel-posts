@@ -1,0 +1,100 @@
+{
+  "_comment": "Hand-curated layer of docs/capabilities.json. The emitter (stapel_posts/_capabilities.py) merges this over the derived axes; an axis in conf.py DEFAULTS marked as an axis but missing here (or vice versa) is a loud emission error. surface_roots + surface are the usage layer: every public function of the selected modules carries an intent line here.",
+  "maturity": "alpha",
+  "provides": "Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover. What a post is comes from its KIND (an open registry): who may write it (a capability the host's scope provider answers, or any member), whether it needs a title, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, allowed transitions, who may move a post, a due time — with an append-only history and an overdue flag. Announcements, resident requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name; posts.subject_cards renders its header. Moderation takes a post down through moderation.completed; GDPR erasure deletes the person's posts and blanks their id on others' history.",
+  "requires": [
+    {
+      "module": "stapel-core",
+      "optional": false,
+      "reason": "comm bus (posts.* emits, Functions, user.merged and moderation.completed consumers), AnchorPagination, GDPR owner protocol, AppSettings, the mandate-aware scope mixin"
+    },
+    {
+      "module": "stapel-chat",
+      "optional": true,
+      "reason": "chat.open_subject_room (>=0.13.0) opens THE room about a post; the host registers the 'post' subject type with posts.subject_cards. Without it discussions answer 503"
+    },
+    {
+      "module": "stapel-cdn",
+      "optional": true,
+      "reason": "uploads behind the image refs; cdn.describe_many fills the image objects"
+    },
+    {
+      "module": "stapel-profiles",
+      "optional": true,
+      "reason": "profiles.public_cards renders author cards (null without it)"
+    },
+    {
+      "module": "stapel-moderation",
+      "optional": true,
+      "reason": "the posts_post target type reads posts.moderation_content and takes posts down through moderation.completed"
+    },
+    {
+      "module": "stapel-notifications",
+      "optional": true,
+      "reason": "posts.state_changed reaches the author when a processor moves their post"
+    }
+  ],
+  "extension_points": [
+    {
+      "name": "KINDS",
+      "kind": "registry",
+      "summary": "Open registry {kind: policy | None} merged over the built-in 'post': write_capability, moderate_capability, title (required|optional|none), lifecycle, read (scope|author), author_edits (always|initial|never), discussion, notify_state_change. A policy states only what differs."
+    },
+    {
+      "name": "LIFECYCLES",
+      "kind": "registry",
+      "summary": "{name: {initial, states: {s: {label, terminal?}}, transitions: {from: [to]}, transition_capability, due_hours?}}. Changing statuses is a settings edit (plus a data migration for rows in a removed state); system check E002 refuses an inconsistent machine."
+    },
+    {
+      "name": "SCOPE_PROVIDER",
+      "kind": "strategy",
+      "summary": "resolve(request) -> scope_key, can_read(request, scope), has_capability(request, scope, capability). The shipped one is single-scope; a workspace host writes its own (E005 when workspaces is installed)."
+    },
+    {
+      "name": "STAPEL_POSTS_POST_PRESENTER / STAPEL_POSTS_STATE_CHANGE_PRESENTER",
+      "kind": "presenter",
+      "summary": "Swap keys (STAPEL_SWAP) for the post and history presenters."
+    },
+    {
+      "name": "posts.post.state_changed",
+      "kind": "comm_event",
+      "summary": "One event per lifecycle move (from, to, actor, change id), so a projection, an SLA board or a notifier follows requests without polling."
+    },
+    {
+      "name": "moderation.completed",
+      "kind": "comm_event",
+      "summary": "Consumed for target type posts_post: rejected hides the post (its author still sees it), approved on a blocked row publishes it again."
+    }
+  ],
+  "axes": {
+    "WRITE_REQUIRES_ACCOUNT": {
+      "business_label": "Who may post",
+      "summary": "Whether a guest session (no registered account) may write posts. true (default): sign-in required. false: guests write like members, still subject to each kind's capability. Values: true, false.",
+      "behavior": "true: writes from a guest session answer error.403.posts_write_requires_account (remediation reauthenticate); false: guests write where the scope provider admits them."
+    }
+  },
+  "surface_roots": [
+    {
+      "select": "functions",
+      "path": "kinds.py"
+    }
+  ],
+  "surface": {
+    "kind_policies": {
+      "kind": "predicate",
+      "intent": "Every registered kind's policy, built-ins merged with KINDS and completed from the built-in post policy."
+    },
+    "lifecycle": {
+      "kind": "predicate",
+      "intent": "One LIFECYCLES entry as a Lifecycle (allowed moves, terminal states, labels), or None."
+    },
+    "get_kind": {
+      "kind": "predicate",
+      "intent": "One kind as a Kind; raises UnknownKind for a name not registered here."
+    },
+    "kind_names": {
+      "kind": "predicate",
+      "intent": "The registered kind names, sorted."
+    }
+  }
+}

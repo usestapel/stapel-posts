@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.subject_cards",
+  "description": "Cards for chat rooms about posts. {\"keys\": [post_id, ...]} -> {\"cards\": {key: {id, gone, kind?, title?, body_preview?, cover?, author_id?, state?}}}. Every key asked is answered; a deleted, blocked or unknown post is {id, gone: true}.",
+  "type": "object",
+  "required": ["keys"],
+  "properties": {
+    "keys": {"type": "array", "items": {"type": "string"}, "maxItems": 500}
+  },
+  "additionalProperties": false
+}

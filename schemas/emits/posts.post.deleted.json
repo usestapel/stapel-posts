@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.post.deleted",
+  "description": "A post was deleted (soft) by its author or a moderator.",
+  "type": "object",
+  "required": ["post_id", "scope_key", "kind", "author_id", "actor_id"],
+  "properties": {
+    "post_id": {"type": "string"},
+    "scope_key": {"type": "string"},
+    "kind": {"type": "string"},
+    "author_id": {"type": "string"},
+    "actor_id": {"type": "string"}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.post.state_changed",
+  "description": "A post moved along its lifecycle; one event per history row.",
+  "type": "object",
+  "required": ["post_id", "scope_key", "kind", "author_id", "from_state", "to_state", "actor_id", "change_id"],
+  "properties": {
+    "post_id": {"type": "string"},
+    "scope_key": {"type": "string"},
+    "kind": {"type": "string"},
+    "author_id": {"type": "string"},
+    "from_state": {"type": "string"},
+    "to_state": {"type": "string"},
+    "actor_id": {"type": "string"},
+    "change_id": {"type": "string"}
+  },
+  "additionalProperties": false
+}

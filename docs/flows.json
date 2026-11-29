@@ -1,0 +1,160 @@
+[
+  {
+    "id": "posts.publish",
+    "title": "Publish a post",
+    "title_key": "flow.posts.publish.title",
+    "description": "A member of a space writes a short post of a kind they may write — an announcement, a request, a note: an optional title, text and optional pictures with a chosen cover. Members of the space read it and discuss it in its chat room; the author edits or deletes it.",
+    "description_key": "flow.posts.publish.description",
+    "actors": [
+      "Member",
+      "Writer of a restricted kind (e.g. the board for news)"
+    ],
+    "steps": [
+      {
+        "kind": "human",
+        "order": 1,
+        "note": "The member opens the composer",
+        "note_key": "flow.posts.publish.step.1.note",
+        "ref": ""
+      },
+      {
+        "kind": "http",
+        "order": 2,
+        "note": "Read the posts of the space",
+        "note_key": "flow.posts.publish.step.2.note",
+        "ref": "stapel_posts.views.PostsView.get",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/posts/api/v1/posts/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 3,
+        "note": "Publish a post of a kind the caller may write",
+        "note_key": "flow.posts.publish.step.3.note",
+        "ref": "stapel_posts.views.PostsView.post",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/posts/api/v1/posts/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 4,
+        "note": "Open one post",
+        "note_key": "flow.posts.publish.step.4.note",
+        "ref": "stapel_posts.views.PostDetailView.get",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/posts/api/v1/posts/<int:post_id>/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 5,
+        "note": "Edit the post",
+        "note_key": "flow.posts.publish.step.5.note",
+        "ref": "stapel_posts.views.PostDetailView.patch",
+        "endpoints": [
+          {
+            "method": "PATCH",
+            "path": "/posts/api/v1/posts/<int:post_id>/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 6,
+        "note": "Delete the post",
+        "note_key": "flow.posts.publish.step.6.note",
+        "ref": "stapel_posts.views.PostDetailView.delete",
+        "endpoints": [
+          {
+            "method": "DELETE",
+            "path": "/posts/api/v1/posts/<int:post_id>/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 7,
+        "note": "Open the post's discussion room",
+        "note_key": "flow.posts.publish.step.7.note",
+        "ref": "stapel_posts.views.PostDiscussionView.post",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/posts/api/v1/posts/<int:post_id>/discussion/"
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "order": 8,
+        "note": "The new post is announced (identity only)",
+        "note_key": "flow.posts.publish.step.8.note",
+        "ref": "posts.post.created"
+      }
+    ]
+  },
+  {
+    "id": "posts.track",
+    "title": "Track a request",
+    "title_key": "flow.posts.track.title",
+    "description": "A post whose kind has a lifecycle starts in its initial status; a processor moves it along the allowed transitions with an optional note, every move is kept in its history and the author is notified.",
+    "description_key": "flow.posts.track.description",
+    "actors": [
+      "Author",
+      "Processor (holder of the lifecycle's transition capability)"
+    ],
+    "steps": [
+      {
+        "kind": "human",
+        "order": 1,
+        "note": "The processor opens the request",
+        "note_key": "flow.posts.track.step.1.note",
+        "ref": ""
+      },
+      {
+        "kind": "http",
+        "order": 2,
+        "note": "A processor moves the post to its next status",
+        "note_key": "flow.posts.track.step.2.note",
+        "ref": "stapel_posts.views.PostTransitionView.post",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/posts/api/v1/posts/<int:post_id>/transition/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 3,
+        "note": "Read the status history",
+        "note_key": "flow.posts.track.step.3.note",
+        "ref": "stapel_posts.views.PostHistoryView.get",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/posts/api/v1/posts/<int:post_id>/history/"
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "order": 4,
+        "note": "The status change is announced",
+        "note_key": "flow.posts.track.step.4.note",
+        "ref": "posts.post.state_changed"
+      }
+    ]
+  }
+]

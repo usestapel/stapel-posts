@@ -1,0 +1,73 @@
+"""Dataclass DTOs — the API models of stapel-posts (never ORM instances).
+
+Built only by the presenters (``presenters.py``); views never instantiate
+them. Image objects are plain dicts in stapel-cdn's vocabulary
+(``services.enrich.IMAGE_KEYS``).
+"""
+from __future__ import annotations
+
+import datetime
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+@dataclass
+class AuthorCardDTO:
+    """The author as a stranger sees them (profiles' public card)."""
+
+    user_id: str
+    display_name: str
+    avatar: Optional[dict]
+
+
+@dataclass
+class StateDTO:
+    """A lifecycle state: machine name and its i18n label key."""
+
+    name: str
+    label: str
+    terminal: bool
+
+
+@dataclass
+class PostDTO:
+    """A post as its viewer sees it.
+
+    ``state`` is null for a kind without a lifecycle. ``transitions`` lists
+    the states THIS viewer may move the post to (empty when they may not
+    move it). ``cover`` is the chosen main image, or null.
+    """
+
+    id: int
+    kind: str
+    scope_key: str
+    author_id: str
+    author: Optional[AuthorCardDTO]
+    title: str
+    body: str
+    images: list[dict]
+    cover: Optional[dict]
+    status: str
+    state: Optional[StateDTO]
+    state_changed_at: Optional[datetime.datetime]
+    due_at: Optional[datetime.datetime]
+    overdue: bool
+    created_at: datetime.datetime
+    edited_at: Optional[datetime.datetime]
+    editable: bool
+    deletable: bool
+    discussable: bool
+    transitions: list[StateDTO] = field(default_factory=list)
+
+
+@dataclass
+class StateChangeDTO:
+    """One move in a post's lifecycle history."""
+
+    id: int
+    from_state: Optional[StateDTO]
+    to_state: StateDTO
+    actor_id: str
+    actor: Optional[AuthorCardDTO]
+    note: str
+    created_at: datetime.datetime

@@ -1,0 +1,62 @@
+{
+  "error.400.posts_body_too_long": {
+    "hash": "59eb7cbdb7685cf5",
+    "text": "Текст длиннее {max} символов"
+  },
+  "error.400.posts_cover_not_an_image": {
+    "hash": "89fab00e5de4a251",
+    "text": "Обложка должна быть одним из изображений поста"
+  },
+  "error.400.posts_empty_post": {
+    "hash": "6a97e539be2b01d1",
+    "text": "Посту нужен заголовок, текст или хотя бы одно изображение"
+  },
+  "error.400.posts_image_ref_invalid": {
+    "hash": "6f2dfd75f92e980e",
+    "text": "Это изображение не является корректной ссылкой на загрузку"
+  },
+  "error.400.posts_no_lifecycle": {
+    "hash": "52e9f9764e3482c6",
+    "text": "У этого вида поста нет статуса, который можно изменить"
+  },
+  "error.400.posts_title_not_allowed": {
+    "hash": "9ff2b3568425121b",
+    "text": "У этого вида поста нет заголовка"
+  },
+  "error.400.posts_title_required": {
+    "hash": "32c6a5b8d754748f",
+    "text": "Для этого вида поста нужен заголовок"
+  },
+  "error.400.posts_too_many_images": {
+    "hash": "463f20638fcb3414",
+    "text": "К посту можно прикрепить не более {max} изображений"
+  },
+  "error.400.posts_unknown_kind": {
+    "hash": "6f4b4fe3a74fbf1e",
+    "text": "Неизвестный вид поста"
+  },
+  "error.403.posts_forbidden": {
+    "hash": "b9e164103400f882",
+    "text": "Здесь вам это недоступно"
+  },
+  "error.403.posts_write_requires_account": {
+    "hash": "8e1abda857bee8f3",
+    "text": "Войдите, чтобы публиковать"
+  },
+  "error.404.posts_post_not_found": {
+    "hash": "dba8fb4c58ba2fa2",
+    "text": "Пост не найден"
+  },
+  "error.409.posts_not_editable": {
+    "hash": "2803415a95b021e1",
+    "text": "Этот пост больше нельзя редактировать"
+  },
+  "error.409.posts_transition_not_allowed": {
+    "hash": "d5a2194dfc91a7b7",
+    "text": "Статус нельзя изменить с {from_state} на {to_state}"
+  },
+  "error.503.posts_discussion_unavailable": {
+    "hash": "78cf8e9aa6e5db76",
+    "text": "Обсуждение временно недоступно, попробуйте чуть позже"
+  }
+}

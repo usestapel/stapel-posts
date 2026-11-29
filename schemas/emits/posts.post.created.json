@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.post.created",
+  "description": "A post was published. Identity only, no body.",
+  "type": "object",
+  "required": ["post_id", "scope_key", "kind", "author_id", "state"],
+  "properties": {
+    "post_id": {"type": "string"},
+    "scope_key": {"type": "string"},
+    "kind": {"type": "string"},
+    "author_id": {"type": "string"},
+    "state": {"type": "string", "description": "Initial lifecycle state, '' without a lifecycle."}
+  },
+  "additionalProperties": false
+}
