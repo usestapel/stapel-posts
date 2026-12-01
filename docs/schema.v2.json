@@ -900,7 +900,7 @@
                 "status"
               ]
             },
-            "description": "Only lifecycle (state) or publication (status) moves; default both."
+            "description": "Only lifecycle (state) or publication (status) moves; default both. Publication moves reach only the author, publishers and moderators."
           },
           {
             "in": "path",
@@ -1290,6 +1290,7 @@
             "description": "Bad Request",
             "x-stapel-errors": [
               "error.400.posts_audience_invalid",
+              "error.400.posts_audience_not_allowed",
               "error.400.posts_unknown_kind"
             ]
           },

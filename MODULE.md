@@ -62,7 +62,7 @@
 | `title` | `required` / `optional` / `none` | Title rule (400 on violation). |
 | `lifecycle` | `""` or a `LIFECYCLES` name | A post starts in `initial`, `due_at` from `due_hours`. |
 | `read` | `scope` / `author` | `author`: the author plus holders of the transition or moderate capability. |
-| `author_edits` | `always` / `initial` / `never` | `initial`: only while in the lifecycle's initial state. |
+| `author_edits` | `always` / `initial` / `never` | `initial`: only while in the lifecycle's initial state. In a `premoderation` kind an author without the publish right never edits a live post. |
 | `discussion` | bool | Whether `posts/<id>/discussion/` opens a room. |
 | `notify_state_change` | notification type or `""` | Sent to the author when someone else moves the post (state or status). |
 | `drafts` | bool | A writer may keep a draft (`status: draft` on create). |
@@ -143,8 +143,8 @@ Target type **`posts_post`** (`post` is stapel-feed's), content function
 `moderation.py` registers it at `ready()` when stapel-moderation is
 installed and the host has not declared it (the host's declaration wins;
 `MODERATION_TARGET_TYPE=""` turns it off). `moderation.completed`:
-`rejected` → `blocked`, `approved` on a blocked row → `published`, each a
-status history row. A kind's `premoderation` is the kind's publishers
+`rejected` → `blocked`, `approved` on a blocked row → the status it had
+when blocked (`published` for a live post), each a status history row. A kind's `premoderation` is the kind's publishers
 deciding, not this queue.
 
 ### Presenters (`presenters.py`)
@@ -155,6 +155,8 @@ deciding, not this queue.
 call and one media call. A post carries `editable`, `deletable`,
 `discussable`, `assignable`, `transitions` (the states THIS viewer may move
 it to) and `statuses` (the publication statuses they may move it to).
+History rows on the `status` axis (publication moves and their notes) reach
+only the author, the kind's publishers and moderators.
 
 ## Comm surface
 

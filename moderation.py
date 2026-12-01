@@ -4,7 +4,7 @@ stapel-moderation ships an EMPTY target registry and learns what a post is
 from whoever knows. This module serves its own content
 (``posts.moderation_content``) and applies verdicts to itself
 (``actions.handle_moderation_completed``: ``rejected`` -> ``blocked``,
-``approved`` on a blocked post -> ``published``), so it registers the
+``approved`` on a blocked post -> its status before the block), so it registers the
 target when stapel-moderation is installed.
 
 **Optional in both directions.** stapel-moderation is not a dependency of

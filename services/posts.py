@@ -248,8 +248,13 @@ def get_visible(request, post_id) -> tuple[Post, Kind]:
 
 
 def history(request, post_id, *, axis: str = "") -> QuerySet:
-    post, _ = get_visible(request, post_id)
+    """Moves of a visible post. Publication moves (``axis="status"``) and
+    their notes are editorial: only the author and the kind's publishers
+    and moderators read them; everyone else gets the lifecycle moves."""
+    post, kind = get_visible(request, post_id)
     rows = PostStateChange.objects.filter(post=post)
+    if viewer_id(request) != str(post.author_id) and not is_publisher(request, post.scope_key, kind):
+        rows = rows.exclude(axis=HistoryAxis.STATUS)
     if axis:
         rows = rows.filter(axis=axis)
     return rows.order_by("id")
@@ -447,11 +452,17 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
     return post, True
 
 
-def author_may_edit(post, kind: Kind) -> bool:
+def author_may_edit(post, kind: Kind, *, publishes_own: bool = True) -> bool:
+    """Whether the author may edit ``post``. ``publishes_own`` is whether
+    they may publish their own posts of the kind: in a premoderated kind an
+    author who may not cannot change what is live, or the edit would skip
+    the review."""
     if post.status not in EDITABLE_STATUSES or kind.author_edits == "never":
         return False
     if post.status != ContentStatus.PUBLISHED:
         return True
+    if kind.premoderation and not publishes_own:
+        return False
     if kind.author_edits == "initial":
         return kind.lifecycle is None or post.state == kind.lifecycle.initial
     return True
@@ -486,7 +497,8 @@ def update_post(request, post_id, *, title=None, body=None, images=None, cover=N
             raise forbidden()
         if post.status not in EDITABLE_STATUSES:
             raise PostsError(409, ERR_409_NOT_EDITABLE)
-        if is_author and not author_may_edit(post, kind) and not editor:
+        publishes_own = may_publish_own(request, post.scope_key, kind)
+        if is_author and not editor and not author_may_edit(post, kind, publishes_own=publishes_own):
             raise PostsError(409, ERR_409_NOT_EDITABLE)
         new_title = post.title if title is None else (title or "").strip()
         new_body = post.body if body is None else (body or "")

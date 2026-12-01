@@ -6,7 +6,8 @@ Handlers are idempotent: delivery is at-least-once.
   posts and history moves follow it.
 - ``moderation.completed`` (stapel-moderation) — the verdict on a
   ``posts_post`` target: ``rejected`` hides it (status ``blocked``), an
-  ``approved`` verdict on a blocked row publishes it again.
+  ``approved`` verdict on a blocked row returns it to the status it had
+  when blocked (``published`` for a live post).
 - ``user.deleted`` / ``gdpr.erasure.requested`` are answered by
   ``register_gdpr_owner`` (``apps.py``), not here.
 """
@@ -33,6 +34,12 @@ def merge_users(from_user_id: str, into_user_id: str) -> dict:
     from .models import Post, PostAssignment, PostStateChange
 
     with transaction.atomic():
+        # A request retried across sign-in carries one client key under both
+        # ids: the merged copy gives its key up instead of breaking the merge.
+        taken = Post.objects.filter(author_id=into_user_id).exclude(client_key="").values_list(
+            "kind", "client_key")
+        for kind, client_key in taken:
+            Post.objects.filter(author_id=from_user_id, kind=kind, client_key=client_key).update(client_key="")
         posts = Post.objects.filter(author_id=from_user_id).update(author_id=into_user_id)
         moves = PostStateChange.objects.filter(actor_id=from_user_id).update(actor_id=into_user_id)
         assigned = Post.objects.filter(assignee_id=from_user_id).update(assignee_id=into_user_id)

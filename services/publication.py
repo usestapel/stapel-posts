@@ -122,15 +122,28 @@ def move(request, post_id, *, to_status: str, note: str = "") -> PostStateChange
     return change
 
 
+def _status_before_block(post) -> str:
+    """The status a blocked post had when it was blocked (``published``
+    for a row with no recorded block)."""
+    row = (PostStateChange.objects.filter(post=post, axis=HistoryAxis.STATUS, to_state=S.BLOCKED)
+           .order_by("-id").first())
+    before = row.from_state if row is not None else ""
+    return before if before and before not in (S.BLOCKED, S.DELETED) else S.PUBLISHED
+
+
 def set_status(post_id, status: str) -> Post | None:
-    """Moderation verdicts: ``blocked``, or ``published`` again from blocked.
+    """Moderation verdicts: ``blocked``, or lifting a block (``published``
+    asked), which returns the post to the status it had when blocked — a
+    draft or a post awaiting review never goes live through a verdict.
     Deleted rows stay deleted. Writes a status history row (no actor)."""
     with mutate_and_emit() as emit:
         post = Post.objects.select_for_update().filter(pk=post_id).first()
         if post is None or post.status in (S.DELETED, status):
             return post
-        if status == S.PUBLISHED and post.status != S.BLOCKED:
-            return post
+        if status == S.PUBLISHED:
+            if post.status != S.BLOCKED:
+                return post
+            status = _status_before_block(post)
         change = PostStateChange.objects.create(
             post=post, axis=HistoryAxis.STATUS, from_state=post.status, to_state=status,
         )

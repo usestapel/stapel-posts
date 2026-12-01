@@ -12,6 +12,7 @@ from stapel_core.django.api.permissions import ANONYMOUS_ALLOWED
 from stapel_core.django.api.views import StapelAPIView
 from stapel_core.flows import flow_step
 
+from .errors import ERR_400_AUDIENCE_NOT_ALLOWED
 from .flows import PUBLISH, TRACK
 from .presenters import (
     get_assignment_presenter,
@@ -349,6 +350,8 @@ class AudiencePreviewView(_PostsView):
         scope_key = post_service._resolve_scope(request)
         if not may_write(request, scope_key, kind):
             raise forbidden()
+        if not kind.audience:
+            raise PostsError(400, ERR_400_AUDIENCE_NOT_ALLOWED)
         keys = audience_service.clean_keys(_csv(request, "keys"))
         answer = audience_service.recipients(scope_key, keys, count_only=True)
         return self.serialized_response(
@@ -366,7 +369,9 @@ class PostHistoryView(_PostsView):
                    parameters=[OpenApiParameter("axis", str, OpenApiParameter.QUERY, required=False,
                                                 enum=["state", "status"],
                                                 description="Only lifecycle (state) or publication "
-                                                            "(status) moves; default both.")],
+                                                            "(status) moves; default both. Publication "
+                                                            "moves reach only the author, publishers "
+                                                            "and moderators.")],
                    responses={200: StateChangeResponseSerializer(many=True)})
     @flow_step(TRACK, order=4, note="Read the status history")
     def get(self, request, post_id):

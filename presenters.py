@@ -73,7 +73,7 @@ class PostPresenter:
 
         from .kinds import UnknownKind, get_kind
         from .models import ContentStatus
-        from .services.access import is_publisher, may_assign, may_moderate, viewer_id
+        from .services.access import is_publisher, may_assign, may_moderate, may_publish_own, viewer_id
         from .services.enrich import author_cards, image_objects
         from .services.posts import EDITABLE_STATUSES, allowed_moves, author_may_edit, is_expired, is_overdue
         from .services.publication import allowed_statuses
@@ -113,7 +113,9 @@ class PostPresenter:
                 created_at=post.created_at,
                 edited_at=post.edited_at,
                 editable=post.status in EDITABLE_STATUSES and (
-                    (is_author and author_may_edit(post, kind)) or editor),
+                    (is_author and author_may_edit(
+                        post, kind, publishes_own=may_publish_own(request, post.scope_key, kind)))
+                    or editor),
                 deletable=post.status != ContentStatus.DELETED and (is_author or moderator),
                 discussable=live and kind.discussion,
                 transitions=[_state(lc, s) for s in moves],

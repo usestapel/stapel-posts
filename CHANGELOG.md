@@ -46,6 +46,14 @@ required keys; the history endpoint returns publication moves too (filter
   installed (host declaration wins); verdicts write status history.
 - Migrations 0002/0003: 0.1.0 rows keep their status, published and blocked
   rows get `published_at = created_at`, every row a `scope_seq`.
+- **Guards**: in a `premoderation` kind an author without the publish
+  right cannot edit a live post (409 `not_editable`; the review would be
+  skipped); publication moves and their notes in `posts/<id>/history/` reach
+  only the author, publishers and moderators; lifting a moderation block
+  returns the post to the status it had when blocked (a draft or a pending
+  post never goes live through a verdict); `GET posts/audience/` answers
+  400 `audience_not_allowed` for a kind without `audience`; `user.merged`
+  survives a client key used under both ids (the merged copy drops it).
 
 ## [0.1.0] - 2026-11-29
 
