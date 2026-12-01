@@ -120,11 +120,14 @@ def may_publish_own(request, scope_key: str, kind: Kind) -> bool:
 
 def sees_all_of_kind(request, scope_key: str, kind: Kind) -> bool:
     """Whether the caller reads every post of ``kind`` in the scope, not
-    only their own (``read: author`` kinds)."""
+    only their own (``read: author`` kinds): the processing side — who
+    moves, assigns or may be assigned — publishers and moderators."""
     if kind.read != "author":
         return True
-    return (may_transition(request, scope_key, kind) or may_moderate(request, scope_key, kind)
-            or is_publisher(request, scope_key, kind))
+    lc = kind.lifecycle
+    return (may_transition(request, scope_key, kind) or may_assign(request, scope_key, kind)
+            or bool(lc and holds(request, scope_key, lc.assignee_capability))
+            or may_moderate(request, scope_key, kind) or is_publisher(request, scope_key, kind))
 
 
 def bypasses_audience(request, scope_key: str, kind: Kind) -> bool:

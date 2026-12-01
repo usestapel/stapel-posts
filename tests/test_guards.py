@@ -96,3 +96,30 @@ def test_merge_keeps_both_posts_when_client_keys_collide(user):
     guest.refresh_from_db()
     own.refresh_from_db()
     assert guest.author_id == str(user.pk) and own.client_key == "k-1" and guest.client_key == ""
+
+
+def test_separate_assign_and_assignee_capabilities_see_author_only_posts(space, settings, client_for):
+    from django.contrib.auth import get_user_model
+
+    from .test_tracking import TICKET, TICKET_LIFECYCLE, _file
+
+    settings.STAPEL_POSTS = {
+        **settings.STAPEL_POSTS,
+        "SCOPE_PROVIDER": "stapel_posts.tests.test_tracking.AssigningScope",
+        "KINDS": {"ticket": TICKET},
+        "LIFECYCLES": {"ticket": {**TICKET_LIFECYCLE, "assign_capability": "ticket.assign",
+                                  "assignee_capability": "ticket.handle"}},
+        "DISCUSSION_FUNCTION": "",
+    }
+    make = get_user_model().objects.create_user
+    author, lead, handler = (make(username=n, email=f"{n}@example.com", password="x")
+                             for n in ("author", "lead", "handler"))
+    space.add(author)
+    space.add(lead, "ticket.assign")
+    space.add(handler, "ticket.handle")
+    pid = _file(client_for(author))["id"]
+    assert client_for(lead).get(f"{V1}/posts/{pid}/").status_code == 200
+    r = client_for(lead).post(f"{V1}/posts/{pid}/assign/", {"assignee_id": str(handler.pk)}, format="json")
+    assert r.status_code == 200, r.content
+    assert client_for(handler).get(f"{V1}/posts/{pid}/").status_code == 200
+    assert [p["id"] for p in client_for(handler).get(f"{V1}/posts/?kind=ticket").json()["items"]] == [pid]

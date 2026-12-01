@@ -61,7 +61,7 @@
 | `moderate_capability` | `""` or a capability | Edits and deletes others' posts; sees blocked ones. `""`: nobody. |
 | `title` | `required` / `optional` / `none` | Title rule (400 on violation). |
 | `lifecycle` | `""` or a `LIFECYCLES` name | A post starts in `initial`, `due_at` from `due_hours`. |
-| `read` | `scope` / `author` | `author`: the author plus holders of the transition or moderate capability. |
+| `read` | `scope` / `author` | `author`: the author plus holders of a transition, assign, assignee, publish or moderate capability of the kind. |
 | `author_edits` | `always` / `initial` / `never` | `initial`: only while in the lifecycle's initial state. In a `premoderation` kind an author without the publish right never edits a live post. |
 | `discussion` | bool | Whether `posts/<id>/discussion/` opens a room. |
 | `notify_state_change` | notification type or `""` | Sent to the author when someone else moves the post (state or status). |

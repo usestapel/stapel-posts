@@ -53,7 +53,10 @@ required keys; the history endpoint returns publication moves too (filter
   returns the post to the status it had when blocked (a draft or a pending
   post never goes live through a verdict); `GET posts/audience/` answers
   400 `audience_not_allowed` for a kind without `audience`; `user.merged`
-  survives a client key used under both ids (the merged copy drops it).
+  survives a client key used under both ids (the merged copy drops it);
+  a `read: author` kind is read by holders of the lifecycle's
+  `assign_capability` and `assignee_capability` too, so a separate
+  assigner can assign and the assignee can open what they were given.
 
 ## [0.1.0] - 2026-11-29
 
