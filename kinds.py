@@ -1,17 +1,23 @@
 """Kinds and lifecycles — what a post is, as data.
 
-A KIND says who writes it, whether it needs a title, who reads it, whether
-it has a lifecycle and whether it may open a discussion. ``KINDS`` merges
-over :data:`~stapel_posts.conf.BUILTIN_KINDS` (``None`` removes a kind) and
-every policy is completed key by key from the built-in ``post`` policy, so
-a host states only what differs.
+A KIND says who writes it, whether it needs a title, who reads it, how it
+is published (drafts, premoderation), its category vocabulary, whether it
+may be addressed to an audience, whether it has a lifecycle and whether it
+may open a discussion. ``KINDS`` merges over
+:data:`~stapel_posts.conf.BUILTIN_KINDS` (``None`` removes a kind) and every
+policy is completed key by key from the built-in ``post`` policy, so a host
+states only what differs.
 
 A LIFECYCLE is a small state machine: ``initial``, ``states`` (each may be
-``terminal``), ``transitions`` ``{from: [to, ...]}``, the
-``transition_capability`` that may move a post, and an optional
-``due_hours`` that stamps ``due_at`` on creation. Changing a lifecycle is a
-settings edit; rows already in a state that no longer exists need a data
-migration of their own (``checks.py`` cannot see rows).
+``terminal``, or ``stops_due`` — waiting on someone outside the processing
+side, never overdue), ``transitions`` ``{from: [rule, ...]}``, an optional
+``due_hours`` that stamps ``due_at`` on creation, and who may assign. A rule
+is a bare target state (moved by ``transition_capability``), a pair
+``[to, actor]`` or ``{"to", "actor", "note"}`` where ``actor`` is
+``capability:<name>`` or ``author`` and ``note`` is ``"required"`` or
+``"optional"``. Changing a lifecycle is a settings edit; rows already in a
+state that no longer exists need a data migration of their own
+(``checks.py`` cannot see rows).
 """
 from __future__ import annotations
 
@@ -20,10 +26,61 @@ from dataclasses import dataclass, field
 TITLE_POLICIES = ("required", "optional", "none")
 READ_POLICIES = ("scope", "author")
 EDIT_POLICIES = ("always", "initial", "never")
+ACTOR_AUTHOR = "author"
+ACTOR_CAPABILITY_PREFIX = "capability:"
+NOTE_POLICIES = ("optional", "required")
 
 
 class UnknownKind(LookupError):
     """The kind is not registered here."""
+
+
+class InvalidRule(ValueError):
+    """A transition rule that cannot be read."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One allowed move: to ``to``, by ``actor``, with a note policy."""
+
+    to: str
+    actor: str
+    note: str = "optional"
+
+    @property
+    def capability(self) -> str:
+        if self.actor.startswith(ACTOR_CAPABILITY_PREFIX):
+            return self.actor[len(ACTOR_CAPABILITY_PREFIX):]
+        return ""
+
+
+def parse_rule(raw, default_capability: str) -> Rule:
+    """A rule from its settings form; raises :class:`InvalidRule`."""
+    if isinstance(raw, str):
+        if not default_capability:
+            raise InvalidRule(f"bare target {raw!r} needs a transition_capability")
+        return Rule(to=raw, actor=ACTOR_CAPABILITY_PREFIX + default_capability)
+    if isinstance(raw, (list, tuple)) and len(raw) == 2:
+        to, actor = raw
+        note = "optional"
+    elif isinstance(raw, dict):
+        to, actor, note = raw.get("to"), raw.get("actor"), raw.get("note", "optional")
+        if actor in (None, ""):
+            if not default_capability:
+                raise InvalidRule(f"rule to {to!r} has no actor and no transition_capability")
+            actor = ACTOR_CAPABILITY_PREFIX + default_capability
+    else:
+        raise InvalidRule(f"unreadable rule {raw!r}")
+    if not isinstance(to, str) or not to:
+        raise InvalidRule(f"rule {raw!r} has no target state")
+    actor = str(actor or "")
+    if actor != ACTOR_AUTHOR and not (
+        actor.startswith(ACTOR_CAPABILITY_PREFIX) and len(actor) > len(ACTOR_CAPABILITY_PREFIX)
+    ):
+        raise InvalidRule(f"actor {actor!r} is neither 'author' nor 'capability:<name>'")
+    if note not in NOTE_POLICIES:
+        raise InvalidRule(f"note must be one of {NOTE_POLICIES}")
+    return Rule(to=to, actor=actor, note=note)
 
 
 @dataclass(frozen=True)
@@ -34,12 +91,32 @@ class Lifecycle:
     transitions: dict
     transition_capability: str
     due_hours: float | None = None
+    assign_capability: str = ""
+    assignee_capability: str = ""
 
     def is_terminal(self, state: str) -> bool:
         return bool((self.states.get(state) or {}).get("terminal"))
 
-    def allowed(self, from_state: str) -> list[str]:
+    def stops_due(self, state: str) -> bool:
+        """Terminal, or waiting on someone the due time does not measure."""
+        return self.is_terminal(state) or bool((self.states.get(state) or {}).get("stops_due"))
+
+    def rules(self, from_state: str) -> list[Rule]:
         return list(self.transitions.get(from_state) or [])
+
+    def allowed(self, from_state: str) -> list[str]:
+        """Every target reachable from ``from_state`` by anyone, in order."""
+        return list(dict.fromkeys(r.to for r in self.rules(from_state)))
+
+    def rules_to(self, from_state: str, to_state: str) -> list[Rule]:
+        return [r for r in self.rules(from_state) if r.to == to_state]
+
+    def capabilities(self) -> set[str]:
+        """Every capability that moves posts of this lifecycle somewhere."""
+        caps = {r.capability for rules in self.transitions.values() for r in rules}
+        caps.add(self.transition_capability)
+        caps.discard("")
+        return caps
 
     def label(self, state: str) -> str:
         return str((self.states.get(state) or {}).get("label") or "")
@@ -56,7 +133,27 @@ class Kind:
     author_edits: str = "always"
     discussion: bool = True
     notify_state_change: str = ""
+    drafts: bool = False
+    publish_capability: str = ""
+    premoderation: bool = False
+    categories: dict = field(default_factory=dict)
+    category_required: bool = False
+    audience: bool = False
+    notify_important: str = ""
+    notify_assigned: str = ""
     raw: dict = field(default_factory=dict, compare=False)
+
+    def category_label(self, key: str) -> str:
+        return str((self.categories.get(key) or {}).get("label") or "")
+
+
+def normalize_categories(raw) -> dict:
+    """``{key: {"label": ...}}`` from a dict or a list of keys."""
+    if isinstance(raw, dict):
+        return {str(k): dict(v or {}) for k, v in raw.items()}
+    if isinstance(raw, (list, tuple)):
+        return {str(k): {} for k in raw}
+    return {}
 
 
 def kind_policies() -> dict:
@@ -74,6 +171,8 @@ def kind_policies() -> dict:
 
 
 def lifecycle(name: str) -> Lifecycle | None:
+    """The named lifecycle; ``None`` when unknown or a rule is unreadable
+    (system check E002 names the rule)."""
     from .conf import posts_settings
 
     if not name:
@@ -82,13 +181,24 @@ def lifecycle(name: str) -> Lifecycle | None:
     if not raw:
         return None
     due = raw.get("due_hours")
+    default_cap = str(raw.get("transition_capability") or "")
+    try:
+        transitions = {
+            str(src): [parse_rule(r, default_cap) for r in (rules or [])]
+            for src, rules in dict(raw.get("transitions") or {}).items()
+        }
+    except InvalidRule:
+        return None
+    assign = str(raw.get("assign_capability") or default_cap)
     return Lifecycle(
         name=name,
         initial=str(raw.get("initial") or ""),
         states=dict(raw.get("states") or {}),
-        transitions={k: list(v or []) for k, v in dict(raw.get("transitions") or {}).items()},
-        transition_capability=str(raw.get("transition_capability") or ""),
+        transitions=transitions,
+        transition_capability=default_cap,
         due_hours=float(due) if due not in (None, "") else None,
+        assign_capability=assign,
+        assignee_capability=str(raw.get("assignee_capability") or assign),
     )
 
 
@@ -106,6 +216,14 @@ def get_kind(name: str) -> Kind:
         author_edits=str(policy.get("author_edits") or "always"),
         discussion=bool(policy.get("discussion", True)),
         notify_state_change=str(policy.get("notify_state_change") or ""),
+        drafts=bool(policy.get("drafts", False)),
+        publish_capability=str(policy.get("publish_capability") or ""),
+        premoderation=bool(policy.get("premoderation", False)),
+        categories=normalize_categories(policy.get("categories")),
+        category_required=bool(policy.get("category_required", False)),
+        audience=bool(policy.get("audience", False)),
+        notify_important=str(policy.get("notify_important") or ""),
+        notify_assigned=str(policy.get("notify_assigned") or ""),
         raw=policy,
     )
 
@@ -115,6 +233,7 @@ def kind_names() -> list[str]:
 
 
 __all__ = [
-    "EDIT_POLICIES", "READ_POLICIES", "TITLE_POLICIES", "Kind", "Lifecycle", "UnknownKind",
-    "get_kind", "kind_names", "kind_policies", "lifecycle",
+    "ACTOR_AUTHOR", "ACTOR_CAPABILITY_PREFIX", "EDIT_POLICIES", "NOTE_POLICIES", "READ_POLICIES",
+    "TITLE_POLICIES", "InvalidRule", "Kind", "Lifecycle", "Rule", "UnknownKind", "get_kind",
+    "kind_names", "kind_policies", "lifecycle",
 ]

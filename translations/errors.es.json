@@ -1,9 +1,17 @@
 {
+  "error.400.posts_assignee_invalid": "Esta persona no se puede asignar aquí",
+  "error.400.posts_audience_invalid": "Destinatarios desconocidos: {keys}",
+  "error.400.posts_audience_not_allowed": "Este tipo de publicación no se puede dirigir a un grupo",
   "error.400.posts_body_too_long": "El texto supera los {max} caracteres",
+  "error.400.posts_category_required": "Elige una categoría",
+  "error.400.posts_category_unknown": "Categoría desconocida {category}",
   "error.400.posts_cover_not_an_image": "La portada debe ser una de las imágenes de la publicación",
   "error.400.posts_empty_post": "Una publicación necesita un título, un texto o al menos una imagen",
+  "error.400.posts_expires_in_past": "La fecha de vigencia debe estar en el futuro",
   "error.400.posts_image_ref_invalid": "Esta imagen no es una referencia de subida válida",
   "error.400.posts_no_lifecycle": "Este tipo de publicación no tiene un estado que cambiar",
+  "error.400.posts_note_required": "Indica el motivo del cambio",
+  "error.400.posts_status_not_allowed": "Una publicación de este tipo no se puede guardar como {status}",
   "error.400.posts_title_not_allowed": "Este tipo de publicación no lleva título",
   "error.400.posts_title_required": "Este tipo de publicación necesita un título",
   "error.400.posts_too_many_images": "Una publicación admite como máximo {max} imágenes",
@@ -12,6 +20,10 @@
   "error.403.posts_write_requires_account": "Inicia sesión para publicar",
   "error.404.posts_post_not_found": "Publicación no encontrada",
   "error.409.posts_not_editable": "Esta publicación ya no se puede editar",
+  "error.409.posts_state_conflict": "El estado ha cambiado entretanto; ahora es {state}",
+  "error.409.posts_status_move_not_allowed": "La publicación no puede pasar de {from_status} a {to_status}",
   "error.409.posts_transition_not_allowed": "El estado no puede pasar de {from_state} a {to_state}",
+  "error.503.posts_assignee_unverifiable": "Ahora no se puede comprobar el responsable; inténtalo en breve",
+  "error.503.posts_audience_unavailable": "Ahora no se pueden comprobar los destinatarios; inténtalo en breve",
   "error.503.posts_discussion_unavailable": "El debate no está disponible por el momento; inténtalo de nuevo en breve"
 }

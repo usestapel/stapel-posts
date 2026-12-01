@@ -57,6 +57,18 @@ _MACHINE_RU = {
     "error.409.posts_transition_not_allowed": "Статус нельзя изменить с {from_state} на {to_state}",
     "error.409.posts_not_editable": "Этот пост больше нельзя редактировать",
     "error.503.posts_discussion_unavailable": "Обсуждение временно недоступно, попробуйте чуть позже",
+    "error.400.posts_category_required": "Выберите категорию",
+    "error.400.posts_category_unknown": "Неизвестная категория {category}",
+    "error.400.posts_audience_not_allowed": "Этот вид поста нельзя адресовать группе",
+    "error.400.posts_audience_invalid": "Неизвестные получатели: {keys}",
+    "error.400.posts_expires_in_past": "Дата актуальности должна быть в будущем",
+    "error.400.posts_status_not_allowed": "Пост этого вида нельзя сохранить как {status}",
+    "error.400.posts_note_required": "Укажите причину изменения",
+    "error.400.posts_assignee_invalid": "Этого человека нельзя назначить здесь",
+    "error.409.posts_status_move_not_allowed": "Публикацию нельзя перевести из {from_status} в {to_status}",
+    "error.409.posts_state_conflict": "Статус уже изменился, сейчас он {state}",
+    "error.503.posts_audience_unavailable": "Сейчас нельзя проверить получателей, попробуйте чуть позже",
+    "error.503.posts_assignee_unverifiable": "Сейчас нельзя проверить исполнителя, попробуйте чуть позже",
 }
 
 _MACHINE_ES = {
@@ -75,6 +87,18 @@ _MACHINE_ES = {
     "error.409.posts_transition_not_allowed": "El estado no puede pasar de {from_state} a {to_state}",
     "error.409.posts_not_editable": "Esta publicación ya no se puede editar",
     "error.503.posts_discussion_unavailable": "El debate no está disponible por el momento; inténtalo de nuevo en breve",
+    "error.400.posts_category_required": "Elige una categoría",
+    "error.400.posts_category_unknown": "Categoría desconocida {category}",
+    "error.400.posts_audience_not_allowed": "Este tipo de publicación no se puede dirigir a un grupo",
+    "error.400.posts_audience_invalid": "Destinatarios desconocidos: {keys}",
+    "error.400.posts_expires_in_past": "La fecha de vigencia debe estar en el futuro",
+    "error.400.posts_status_not_allowed": "Una publicación de este tipo no se puede guardar como {status}",
+    "error.400.posts_note_required": "Indica el motivo del cambio",
+    "error.400.posts_assignee_invalid": "Esta persona no se puede asignar aquí",
+    "error.409.posts_status_move_not_allowed": "La publicación no puede pasar de {from_status} a {to_status}",
+    "error.409.posts_state_conflict": "El estado ha cambiado entretanto; ahora es {state}",
+    "error.503.posts_audience_unavailable": "Ahora no se pueden comprobar los destinatarios; inténtalo en breve",
+    "error.503.posts_assignee_unverifiable": "Ahora no se puede comprobar el responsable; inténtalo en breve",
 }
 
 _MACHINE = {"ru": _MACHINE_RU, "es": _MACHINE_ES}

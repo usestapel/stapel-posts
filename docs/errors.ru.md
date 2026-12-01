@@ -1,6 +1,6 @@
 # Errors — Русский
 
-`58` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
+`70` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
 
 | Код | Статус | Параметры | Действие | Текст |
 |---|---|---|---|---|
@@ -20,11 +20,19 @@
 | `error.400.field.required` | 400 | `field` | `fix_input` | Поле «{field}» обязательно |
 | `error.400.field.unique` | 400 | `field` | `fix_input` | Значение поля «{field}» должно быть уникальным |
 | `error.400.invalid_ad_id` | 400 | — | `fix_input` | Недопустимый идентификатор объявления |
+| `error.400.posts_assignee_invalid` | 400 | — | `fix_input` | Этого человека нельзя назначить здесь |
+| `error.400.posts_audience_invalid` | 400 | `keys` | `fix_input` | Неизвестные получатели: {keys} |
+| `error.400.posts_audience_not_allowed` | 400 | — | `fix_input` | Этот вид поста нельзя адресовать группе |
 | `error.400.posts_body_too_long` | 400 | `max` | `fix_input` | Текст длиннее {max} символов |
+| `error.400.posts_category_required` | 400 | — | `fix_input` | Выберите категорию |
+| `error.400.posts_category_unknown` | 400 | `category` | `fix_input` | Неизвестная категория {category} |
 | `error.400.posts_cover_not_an_image` | 400 | — | `fix_input` | Обложка должна быть одним из изображений поста |
 | `error.400.posts_empty_post` | 400 | — | `fix_input` | Посту нужен заголовок, текст или хотя бы одно изображение |
+| `error.400.posts_expires_in_past` | 400 | — | `fix_input` | Дата актуальности должна быть в будущем |
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | Это изображение не является корректной ссылкой на загрузку |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | У этого вида поста нет статуса, который можно изменить |
+| `error.400.posts_note_required` | 400 | — | `fix_input` | Укажите причину изменения |
+| `error.400.posts_status_not_allowed` | 400 | `status` | `fix_input` | Пост этого вида нельзя сохранить как {status} |
 | `error.400.posts_title_not_allowed` | 400 | — | `fix_input` | У этого вида поста нет заголовка |
 | `error.400.posts_title_required` | 400 | — | `fix_input` | Для этого вида поста нужен заголовок |
 | `error.400.posts_too_many_images` | 400 | `max` | `fix_input` | К посту можно прикрепить не более {max} изображений |
@@ -50,6 +58,8 @@
 | `error.408.request_timeout` | 408 | — | `retry` | Время ожидания запроса истекло |
 | `error.409.conflict` | 409 | — | `fix_input` | Ресурс уже существует |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | Этот пост больше нельзя редактировать |
+| `error.409.posts_state_conflict` | 409 | `state` | `retry` | Статус уже изменился, сейчас он {state} |
+| `error.409.posts_status_move_not_allowed` | 409 | `from_status`, `to_status` | `fix_input` | Публикацию нельзя перевести из {from_status} в {to_status} |
 | `error.409.posts_transition_not_allowed` | 409 | `from_state`, `to_state` | `fix_input` | Статус нельзя изменить с {from_state} на {to_state} |
 | `error.410.gone` | 410 | — | `retry` | Ресурс был безвозвратно удалён |
 | `error.413.payload_too_large` | 413 | — | `retry` | Тело запроса слишком большое |
@@ -61,4 +71,6 @@
 | `error.429.too_many_requests` | 429 | — | `wait_and_retry` | Слишком много запросов. Пожалуйста, повторите попытку позже. |
 | `error.500.internal` | 500 | — | `contact_support` | Что-то пошло не так |
 | `error.503.mandate_unavailable` | 503 | — | `retry` | Не удалось проверить доступ к рабочему пространству |
+| `error.503.posts_assignee_unverifiable` | 503 | — | `wait_and_retry` | Сейчас нельзя проверить исполнителя, попробуйте чуть позже |
+| `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Сейчас нельзя проверить получателей, попробуйте чуть позже |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | Обсуждение временно недоступно, попробуйте чуть позже |

@@ -4,6 +4,49 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [0.2.0] - 2026-12-02
+
+Publication workflow, addressing and request tracking. Breaking (pre-1.0
+minor): `posts.post.created` and `posts.post.state_changed` payloads gained
+required keys; the history endpoint returns publication moves too (filter
+`axis=state` for the 0.1.0 view); `transitions` rules and
+`transition_capability` are now optional per rule.
+
+- **Publication statuses** `draft | pending_moderation | published |
+  unpublished` (+ `blocked`, `deleted`) and `published_at`. Kind keys
+  `drafts`, `publish_capability`, `premoderation`; `POST
+  posts/<id>/publication/` with a declared move table; completeness checked
+  when a post leaves draft.
+- **Categories** per kind (`categories`, `category_required`), validated,
+  filter `category=`.
+- **Audience**: `Post.audience` opaque keys, SQL index `PostAudience`;
+  host Functions `AUDIENCE_RESOLVER` (one call per request, filtered in
+  SQL) and `AUDIENCE_RECIPIENTS` (validation, `GET posts/audience/`
+  preview, recipients). E006.
+- **`expires_at`** (hidden from the default list, `expired=true|any`) and
+  **`important`**, announced once through `notify_important` on first
+  publication.
+- **Idempotent create** by `client_key` per (author, kind): a replay
+  answers 200 with the first post.
+- **`scope_seq`** per (scope, kind) from a locked counter: never reused,
+  race-safe (threaded test on PostgreSQL); search `q=#27`.
+- **Lifecycle**: per-transition actor (`capability:<name>` | `author`) and
+  note policy, `stops_due` states, `from_state` conflict detection and
+  no-op replays, `due_hours` per scope through `DUE_HOURS_FUNCTION`,
+  assignment (`POST posts/<id>/assign/`, `GET posts/<id>/assignments/`,
+  append-only `PostAssignment`, `notify_assigned`), `ScopeProvider.member_holds`
+  (W003 without it).
+- **Lists**: `status`, `state__in`, `terminal`, `assignee`, `q`, `ordering`
+  (`newest | published | updated | important | attention`).
+- **`GET posts/kinds/`**: kinds, categories, lifecycle states and the
+  viewer's rights.
+- **Events** `posts.post.status_changed`, `posts.post.published`
+  (`important`, `audience`, `first`), `posts.post.assigned`.
+- **Moderation target** `posts_post` registered with stapel-moderation when
+  installed (host declaration wins); verdicts write status history.
+- Migrations 0002/0003: 0.1.0 rows keep their status, published and blocked
+  rows get `published_at = created_at`, every row a `scope_seq`.
+
 ## [0.1.0] - 2026-11-29
 
 First release: short posts with kinds and optional lifecycles.

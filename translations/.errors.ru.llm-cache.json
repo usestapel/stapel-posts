@@ -1,7 +1,27 @@
 {
+  "error.400.posts_assignee_invalid": {
+    "hash": "6631a954ec966497",
+    "text": "Этого человека нельзя назначить здесь"
+  },
+  "error.400.posts_audience_invalid": {
+    "hash": "02b4e2b75774e1a3",
+    "text": "Неизвестные получатели: {keys}"
+  },
+  "error.400.posts_audience_not_allowed": {
+    "hash": "7abc8c0862a6dcdd",
+    "text": "Этот вид поста нельзя адресовать группе"
+  },
   "error.400.posts_body_too_long": {
     "hash": "59eb7cbdb7685cf5",
     "text": "Текст длиннее {max} символов"
+  },
+  "error.400.posts_category_required": {
+    "hash": "42d2f266dffd35c6",
+    "text": "Выберите категорию"
+  },
+  "error.400.posts_category_unknown": {
+    "hash": "0092d2cb819244f8",
+    "text": "Неизвестная категория {category}"
   },
   "error.400.posts_cover_not_an_image": {
     "hash": "89fab00e5de4a251",
@@ -11,6 +31,10 @@
     "hash": "6a97e539be2b01d1",
     "text": "Посту нужен заголовок, текст или хотя бы одно изображение"
   },
+  "error.400.posts_expires_in_past": {
+    "hash": "d7866407a6ecc084",
+    "text": "Дата актуальности должна быть в будущем"
+  },
   "error.400.posts_image_ref_invalid": {
     "hash": "6f2dfd75f92e980e",
     "text": "Это изображение не является корректной ссылкой на загрузку"
@@ -18,6 +42,14 @@
   "error.400.posts_no_lifecycle": {
     "hash": "52e9f9764e3482c6",
     "text": "У этого вида поста нет статуса, который можно изменить"
+  },
+  "error.400.posts_note_required": {
+    "hash": "6a9a9eea0d20694f",
+    "text": "Укажите причину изменения"
+  },
+  "error.400.posts_status_not_allowed": {
+    "hash": "d0f9cfc16d4bcf69",
+    "text": "Пост этого вида нельзя сохранить как {status}"
   },
   "error.400.posts_title_not_allowed": {
     "hash": "9ff2b3568425121b",
@@ -51,9 +83,25 @@
     "hash": "2803415a95b021e1",
     "text": "Этот пост больше нельзя редактировать"
   },
+  "error.409.posts_state_conflict": {
+    "hash": "7a049d1b050dfa24",
+    "text": "Статус уже изменился, сейчас он {state}"
+  },
+  "error.409.posts_status_move_not_allowed": {
+    "hash": "592d372bd08f95d7",
+    "text": "Публикацию нельзя перевести из {from_status} в {to_status}"
+  },
   "error.409.posts_transition_not_allowed": {
     "hash": "d5a2194dfc91a7b7",
     "text": "Статус нельзя изменить с {from_state} на {to_state}"
+  },
+  "error.503.posts_assignee_unverifiable": {
+    "hash": "fab23572d597118f",
+    "text": "Сейчас нельзя проверить исполнителя, попробуйте чуть позже"
+  },
+  "error.503.posts_audience_unavailable": {
+    "hash": "5b846a85f3d9f63b",
+    "text": "Сейчас нельзя проверить получателей, попробуйте чуть позже"
   },
   "error.503.posts_discussion_unavailable": {
     "hash": "78cf8e9aa6e5db76",

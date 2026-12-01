@@ -26,3 +26,7 @@ below. `WRITE_REQUIRES_ACCOUNT` is a CTO-facing config axis.
 | MEDIA_FUNCTION | env | comm Function for image metadata; "" disables. | no | cdn.describe_many |
 | NOTIFY | env | best-effort state-change notifications to the author. | no | true |
 | POST_URL_TEMPLATE | env | `{post_id}` template for notification and moderation links; empty = none. | no | "" |
+| AUDIENCE_RESOLVER | env | comm Function {scope_key, user_id} -> {keys}: the audience keys a user belongs to; one call per request; empty = nobody belongs to a key. | no | "" |
+| AUDIENCE_RECIPIENTS | env | comm Function {scope_key, keys, count_only} -> {count, unknown_keys, user_ids?}: validation, preview, important announcements; required by audience kinds (E006). | no | "" |
+| DUE_HOURS_FUNCTION | env | comm Function {scope_key, kind, lifecycle, due_hours} -> {due_hours}: per-scope due time; failure falls back to the lifecycle's. | no | "" |
+| MODERATION_TARGET_TYPE | env | stapel-moderation target type registered for posts when installed and undeclared; "" registers nothing. | no | posts_post |

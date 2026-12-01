@@ -18,7 +18,9 @@ PUBLISH = Flow(
     actors=["Member", "Writer of a restricted kind (e.g. the board for news)"],
 )
 PUBLISH.human(order=1, note="The member opens the composer")
-PUBLISH.action("posts.post.created", order=8, note="The new post is announced (identity only)")
+PUBLISH.action("posts.post.created", order=11, note="The new post is announced (identity only)")
+PUBLISH.action("posts.post.published", order=12,
+               note="The post reaches its audience; an important one is announced once")
 
 TRACK = Flow(
     "posts.track",
@@ -31,4 +33,5 @@ TRACK = Flow(
     actors=["Author", "Processor (holder of the lifecycle's transition capability)"],
 )
 TRACK.human(order=1, note="The processor opens the request")
-TRACK.action("posts.post.state_changed", order=4, note="The status change is announced")
+TRACK.action("posts.post.state_changed", order=6, note="The status change is announced")
+TRACK.action("posts.post.assigned", order=7, note="The assignment is announced")

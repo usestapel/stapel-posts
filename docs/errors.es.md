@@ -1,6 +1,6 @@
 # Errors — Español
 
-`58` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`70` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
@@ -20,11 +20,19 @@
 | `error.400.field.required` | 400 | `field` | `fix_input` | {field} es obligatorio |
 | `error.400.field.unique` | 400 | `field` | `fix_input` | {field} debe ser único |
 | `error.400.invalid_ad_id` | 400 | — | `fix_input` | ID de anuncio no válido |
+| `error.400.posts_assignee_invalid` | 400 | — | `fix_input` | Esta persona no se puede asignar aquí |
+| `error.400.posts_audience_invalid` | 400 | `keys` | `fix_input` | Destinatarios desconocidos: {keys} |
+| `error.400.posts_audience_not_allowed` | 400 | — | `fix_input` | Este tipo de publicación no se puede dirigir a un grupo |
 | `error.400.posts_body_too_long` | 400 | `max` | `fix_input` | El texto supera los {max} caracteres |
+| `error.400.posts_category_required` | 400 | — | `fix_input` | Elige una categoría |
+| `error.400.posts_category_unknown` | 400 | `category` | `fix_input` | Categoría desconocida {category} |
 | `error.400.posts_cover_not_an_image` | 400 | — | `fix_input` | La portada debe ser una de las imágenes de la publicación |
 | `error.400.posts_empty_post` | 400 | — | `fix_input` | Una publicación necesita un título, un texto o al menos una imagen |
+| `error.400.posts_expires_in_past` | 400 | — | `fix_input` | La fecha de vigencia debe estar en el futuro |
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | Esta imagen no es una referencia de subida válida |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | Este tipo de publicación no tiene un estado que cambiar |
+| `error.400.posts_note_required` | 400 | — | `fix_input` | Indica el motivo del cambio |
+| `error.400.posts_status_not_allowed` | 400 | `status` | `fix_input` | Una publicación de este tipo no se puede guardar como {status} |
 | `error.400.posts_title_not_allowed` | 400 | — | `fix_input` | Este tipo de publicación no lleva título |
 | `error.400.posts_title_required` | 400 | — | `fix_input` | Este tipo de publicación necesita un título |
 | `error.400.posts_too_many_images` | 400 | `max` | `fix_input` | Una publicación admite como máximo {max} imágenes |
@@ -50,6 +58,8 @@
 | `error.408.request_timeout` | 408 | — | `retry` | Tiempo de espera de la solicitud agotado |
 | `error.409.conflict` | 409 | — | `fix_input` | El recurso ya existe |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | Esta publicación ya no se puede editar |
+| `error.409.posts_state_conflict` | 409 | `state` | `retry` | El estado ha cambiado entretanto; ahora es {state} |
+| `error.409.posts_status_move_not_allowed` | 409 | `from_status`, `to_status` | `fix_input` | La publicación no puede pasar de {from_status} a {to_status} |
 | `error.409.posts_transition_not_allowed` | 409 | `from_state`, `to_state` | `fix_input` | El estado no puede pasar de {from_state} a {to_state} |
 | `error.410.gone` | 410 | — | `retry` | El recurso se ha eliminado permanentemente |
 | `error.413.payload_too_large` | 413 | — | `retry` | El cuerpo de la solicitud es demasiado grande |
@@ -61,4 +71,6 @@
 | `error.429.too_many_requests` | 429 | — | `wait_and_retry` | Demasiadas solicitudes. Inténtalo de nuevo más tarde. |
 | `error.500.internal` | 500 | — | `contact_support` | Algo salió mal |
 | `error.503.mandate_unavailable` | 503 | — | `retry` | No se puede verificar el mandato del espacio de trabajo |
+| `error.503.posts_assignee_unverifiable` | 503 | — | `wait_and_retry` | Ahora no se puede comprobar el responsable; inténtalo en breve |
+| `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Ahora no se pueden comprobar los destinatarios; inténtalo en breve |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | El debate no está disponible por el momento; inténtalo de nuevo en breve |

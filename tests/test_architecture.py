@@ -25,14 +25,26 @@ def _sources():
         yield path
 
 
+#: The one sanctioned exception: the optional moderation target registration
+#: imports stapel-moderation's registry inside a function, after find_spec.
+OPTIONAL = {"moderation.py": {"stapel_moderation"}}
+
+
 def test_no_sibling_import_anywhere():
     offenders = [
         (str(path.relative_to(PACKAGE)), name)
         for path in _sources()
         for name in _imports(path)
         if name.split(".")[0] in FORBIDDEN
+        and name.split(".")[0] not in OPTIONAL.get(str(path.relative_to(PACKAGE)), set())
     ]
     assert offenders == []
+
+
+def test_the_optional_import_is_never_at_module_scope():
+    tree = ast.parse((PACKAGE / "moderation.py").read_text(encoding="utf-8"))
+    top = [n.module for n in tree.body if isinstance(n, ast.ImportFrom) and n.module]
+    assert not [m for m in top if m.split(".")[0] in FORBIDDEN]
 
 
 def test_the_scan_sees_the_package():

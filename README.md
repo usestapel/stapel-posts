@@ -10,7 +10,7 @@
 [![license](https://img.shields.io/github/license/usestapel/stapel-posts)](https://github.com/usestapel/stapel-posts/blob/main/LICENSE)
 [![llms.txt](https://img.shields.io/badge/llms.txt-blue)](https://github.com/usestapel/stapel-posts/blob/main/docs/llms.txt)
 
-> Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover. What a post is comes from its KIND (an open registry): who may write it (a capability the host's scope provider answers, or any member), whether it needs a title, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, allowed transitions, who may move a post, a due time — with an append-only history and an overdue flag. Announcements, resident requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name; posts.subject_cards renders its header. Moderation takes a post down through moderation.completed; GDPR erasure deletes the person's posts and blanks their id on others' history.
+> Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover, an optional category from the kind's vocabulary, an optional audience (opaque host keys; empty = the whole scope), a relevance date (expires_at) and an important flag. What a post is comes from its KIND (an open registry): who may write it, who publishes it (drafts, premoderation by a publish capability: draft | pending_moderation | published | unpublished, plus blocked by moderation), whether it needs a title or a category, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, transitions with a per-transition actor (a capability or the author) and note policy, a due time overridable per scope, assignment with an append-only history — with an overdue flag and a 'needs attention first' ordering. Posts are numbered per (scope, kind) and created idempotently by a client key. Announcements, member requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name. Moderation registers the posts_post target when stapel-moderation is installed; GDPR erasure deletes the person's posts and blanks their id on others' history and assignments.
 
 Part of the [Stapel framework](https://github.com/usestapel) — composable Django apps that deploy as a monolith or as microservices without changing module code.
 
@@ -24,13 +24,13 @@ pip install stapel-posts
 
 | Fact | Value |
 |---|---|
-| Version | `0.1.0` |
+| Version | `0.2.0` |
 | Python | `>=3.11` (3.11, 3.12, 3.13, 3.14) |
-| HTTP operations | 8 |
+| HTTP operations | 13 |
 | Config axes | 1 |
-| Usage surface | 4 |
-| Extension points | 6 |
-| Error codes | 58 |
+| Usage surface | 6 |
+| Extension points | 9 |
+| Error codes | 70 |
 | Documented flows | 2 |
 | Fleet dependencies | [`stapel-cdn`](https://github.com/usestapel/stapel-cdn) (optional) · [`stapel-chat`](https://github.com/usestapel/stapel-chat) (optional) · [`stapel-core`](https://github.com/usestapel/stapel-core) · [`stapel-moderation`](https://github.com/usestapel/stapel-moderation) (optional) · [`stapel-notifications`](https://github.com/usestapel/stapel-notifications) (optional) · [`stapel-profiles`](https://github.com/usestapel/stapel-profiles) (optional) |
 
@@ -41,12 +41,15 @@ pip install stapel-posts
 ## What this is
 
 Short posts for a Stapel space: an announcement from the board, a request
-from a resident, a helpdesk ticket, a note. A post has an optional title,
-plain text and optional pictures with a chosen cover. What a post IS comes
-from its **kind** — who may write it, whether it needs a title, who reads it
-and whether it has a **lifecycle** (statuses a processor moves it through,
-with a history and a due time). Discussion is a chat room about the post,
-opened through stapel-chat by name; this module never imports a sibling.
+from a member, a helpdesk ticket, a note. A post has an optional title,
+plain text, optional pictures with a chosen cover, an optional category, an
+optional audience and a relevance date. What a post IS comes from its
+**kind** — who may write and publish it (drafts, premoderation), whether it
+needs a title or a category, who reads it and whether it has a
+**lifecycle** (statuses moved by a capability or by the author, with a
+history, a due time and an assignee). Discussion is a chat room about the
+post, opened through stapel-chat by name; this module never imports a
+sibling.
 
 ## Quick start
 
@@ -62,20 +65,46 @@ path("posts/api/", include("stapel_posts.urls"))   # -> /posts/api/v1/...
 
 STAPEL_POSTS = {
     "SCOPE_PROVIDER": "myapp.posts_scope.WorkspaceScope",
+    "AUDIENCE_RESOLVER": "myapp.audience_keys",          # {scope_key, user_id} -> {keys}
+    "AUDIENCE_RECIPIENTS": "myapp.audience_recipients",  # {scope_key, keys, count_only} -> {count, unknown_keys, user_ids?}
     "KINDS": {
-        "news": {"write_capability": "posts.news.write", "title": "required"},
-        "appeal": {"lifecycle": "appeal", "title": "required", "author_edits": "initial"},
+        # An announcement: editors draft and submit, publishers approve.
+        "news": {
+            "write_capability": "news.write",
+            "publish_capability": "news.publish",
+            "moderate_capability": "news.publish",
+            "drafts": True, "premoderation": True,
+            "title": "required",
+            "categories": {"announcement": {"label": "news.cat.announcement"},
+                           "rules": {"label": "news.cat.rules"}},
+            "category_required": True,
+            "audience": True,
+            "notify_important": "news.important",
+            "discussion": False,
+        },
+        # A tracked request: any member files it, the desk processes it.
+        "ticket": {"lifecycle": "ticket", "read": "author", "author_edits": "initial",
+                   "categories": ["lights", "roads", "other"], "category_required": True,
+                   "notify_assigned": "ticket.assigned"},
     },
     "LIFECYCLES": {
-        "appeal": {
+        "ticket": {
             "initial": "new",
-            "states": {"new": {"label": "appeal.new"},
-                       "in_progress": {"label": "appeal.in_progress"},
-                       "resolved": {"label": "appeal.resolved", "terminal": True},
-                       "rejected": {"label": "appeal.rejected", "terminal": True}},
-            "transitions": {"new": ["in_progress", "rejected"],
-                            "in_progress": ["resolved", "rejected"]},
-            "transition_capability": "posts.appeal.process",
+            "states": {"new": {"label": "t.new"}, "accepted": {"label": "t.accepted"},
+                       "in_progress": {"label": "t.in_progress"},
+                       "escalated": {"label": "t.escalated"},
+                       "done": {"label": "t.done", "stops_due": True},
+                       "closed": {"label": "t.closed", "terminal": True},
+                       "rejected": {"label": "t.rejected", "terminal": True}},
+            "transitions": {
+                "new": ["accepted", "in_progress", "escalated", {"to": "rejected", "note": "required"}],
+                "accepted": ["in_progress", "escalated"],
+                "in_progress": ["escalated", "done"],
+                "escalated": ["in_progress"],
+                "done": [["closed", "author"],
+                         {"to": "in_progress", "actor": "author", "note": "required"}],
+            },
+            "transition_capability": "ticket.process",   # actor of the bare entries
             "due_hours": 72,
         },
     },
@@ -86,18 +115,31 @@ STAPEL_POSTS = {
 ## Concepts
 
 - **Post** — `scope_key`, `kind`, optional `title` (≤ 200), `body`
-  (≤ `MAX_BODY_LENGTH`), ordered `images` (opaque CDN refs, may be empty),
-  optional `cover` (one of the images). Soft-deleted by its author or a
-  holder of the kind's `moderate_capability`.
-- **Kind** — `KINDS` merges over the built-in `post` (any member writes,
-  title optional, no lifecycle). `read: author` keeps a kind's posts to their
-  author and its processors.
-- **Lifecycle** — data, not code: `initial`, `states`, `transitions`,
-  `transition_capability`, `due_hours`. Every move writes a
-  `PostStateChange` row (never edited) and emits `posts.post.state_changed`;
-  `overdue` is derived (`due_at` past and not terminal), not a state.
+  (≤ `MAX_BODY_LENGTH`), ordered `images` (opaque CDN refs), optional
+  `cover`, `category`, `audience` (opaque keys; empty = the whole scope),
+  `expires_at`, `important`, `scope_seq` (number within scope and kind),
+  `assignee_id`. A replayed `client_key` returns the post it created.
+- **Publication** — `draft | pending_moderation | published | unpublished`,
+  plus `blocked` (moderation) and `deleted`. `POST posts/<id>/publication/`
+  moves it; `published_at` is the first publication and survives
+  unpublish/republish. An important post is announced to its audience once.
+- **Kind** — `KINDS` merges over the built-in `post` (any member writes and
+  publishes, title optional, no lifecycle). `read: author` keeps a kind's
+  posts to their author, its processors and publishers.
+- **Lifecycle** — data, not code. Each transition names its actor
+  (`capability:<name>` or `author`) and whether a note is required. Every
+  move writes a `PostStateChange` row and emits `posts.post.state_changed`;
+  `overdue` is derived (due passed, state neither terminal nor
+  `stops_due`). Repeating a move is a no-op; a stale `from_state` is 409.
+- **Assignment** — `POST posts/<id>/assign/`; every change is an
+  append-only `PostAssignment` row and a `posts.post.assigned` event.
+- **Lists** — the reader's feed by default (published, not expired);
+  filters `status`, `state`/`state__in`, `terminal`, `category`, `overdue`,
+  `assignee`, `expired`, `q`; `ordering=attention` puts overdue, then
+  waiting-for-pickup, then open, paused and closed posts.
 - **Scope** — the host's `SCOPE_PROVIDER` answers which scope a request is
-  in, whether the caller reads it and which capabilities they hold.
+  in, whether the caller reads it, which capabilities they hold, and whether
+  an assignee holds one.
 - **Discussion** — `POST posts/<id>/discussion/` asks
   `chat.open_subject_room` for THE room about the post; nothing is stored on
   the post.

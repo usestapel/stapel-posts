@@ -20,6 +20,22 @@
           },
           {
             "in": "query",
+            "name": "assignee",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A user id, 'me' or 'none'."
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma list of category keys."
+          },
+          {
+            "in": "query",
             "name": "direction",
             "schema": {
               "type": "string",
@@ -30,6 +46,19 @@
               ]
             },
             "description": "Walk direction from the anchor."
+          },
+          {
+            "in": "query",
+            "name": "expired",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "false",
+                "true"
+              ]
+            },
+            "description": "false (default): hide posts past expires_at; true: only those (the archive); any: both."
           },
           {
             "in": "query",
@@ -57,6 +86,21 @@
           },
           {
             "in": "query",
+            "name": "ordering",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "attention",
+                "important",
+                "newest",
+                "published",
+                "updated"
+              ]
+            },
+            "description": "newest (default, id anchors) | published | updated | important | attention: overdue, then waiting for pickup (initial state or unassigned), then other open, then paused (stops_due states), then closed; open rows by due time, closed by most recently closed. Orderings other than newest page by position: the anchor is a row count."
+          },
+          {
+            "in": "query",
             "name": "overdue",
             "schema": {
               "type": "boolean"
@@ -65,11 +109,43 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search in title and text; a number (optionally #-prefixed) also matches scope_seq."
+          },
+          {
+            "in": "query",
             "name": "state",
             "schema": {
               "type": "string"
             },
             "description": "Only posts in this lifecycle state."
+          },
+          {
+            "in": "query",
+            "name": "state__in",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma list of lifecycle states."
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma list of publication statuses; default published. Drafts, pending and unpublished rows only reach their author and the kind's publishers; blocked ones their author and moderators."
+          },
+          {
+            "in": "query",
+            "name": "terminal",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: closed (terminal state); false: open."
           }
         ],
         "tags": [
@@ -126,6 +202,16 @@
         ],
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
@@ -254,6 +340,101 @@
         }
       }
     },
+    "/posts/api/v1/posts/{post_id}/assign/": {
+      "post": {
+        "operationId": "posts_assign_create",
+        "description": "Assign the post to someone who handles it ('' unassigns).\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/assignments/": {
+      "get": {
+        "operationId": "posts_assignments_list",
+        "description": "Every (re)assignment of a post, oldest first.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentResponse"
+                  }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/posts/api/v1/posts/{post_id}/discussion/": {
       "post": {
         "operationId": "posts_discussion_create",
@@ -296,6 +477,18 @@
         "description": "Every lifecycle move of a post, oldest first.\n\n**Permissions:** `IsAuthenticated`",
         "parameters": [
           {
+            "in": "query",
+            "name": "axis",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "state",
+                "status"
+              ]
+            },
+            "description": "Only lifecycle (state) or publication (status) moves; default both."
+          },
+          {
             "in": "path",
             "name": "post_id",
             "schema": {
@@ -321,6 +514,62 @@
                   "items": {
                     "$ref": "#/components/schemas/StateChangeResponse"
                   }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/publication/": {
+      "post": {
+        "operationId": "posts_publication_create",
+        "description": "Move a post's publication status (submit, publish, approve, return, reject, unpublish).\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
                 }
               }
             },
@@ -384,10 +633,183 @@
           }
         }
       }
+    },
+    "/posts/api/v1/posts/audience/": {
+      "get": {
+        "operationId": "posts_audience_retrieve",
+        "description": "How many people an audience reaches, and which keys are unknown.\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keys",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma list of audience keys; empty = the whole scope."
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The kind being written (the caller must be able to write it).",
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudiencePreviewResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/kinds/": {
+      "get": {
+        "operationId": "posts_kinds_list",
+        "description": "The kinds of the caller's scope and what THIS caller may do with each.\n\n**Permissions:** `IsAuthenticated`",
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KindResponse"
+                  }
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssignRequest": {
+        "type": "object",
+        "properties": {
+          "assignee_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "note": {
+            "type": "string",
+            "default": "",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "assignee_id"
+        ]
+      },
+      "AssignmentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "assignee_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "assignee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "previous_assignee_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "actor_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "actor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_id",
+          "assignee",
+          "assignee_id",
+          "created_at",
+          "id",
+          "note",
+          "previous_assignee_id"
+        ]
+      },
+      "AudiencePreviewResponse": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "unknown_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "recipients": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keys",
+          "recipients",
+          "unknown_keys"
+        ]
+      },
       "AuthorCard": {
         "type": "object",
         "properties": {
@@ -414,14 +836,34 @@
           "user_id"
         ]
       },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "label",
+          "name"
+        ]
+      },
       "ContentStatusEnum": {
         "enum": [
+          "draft",
+          "pending_moderation",
           "published",
+          "unpublished",
           "blocked",
           "deleted"
         ],
         "type": "string",
-        "description": "* `published` - Published\n* `blocked` - Blocked\n* `deleted` - Deleted"
+        "description": "* `draft` - Draft\n* `pending_moderation` - Pending moderation\n* `published` - Published\n* `unpublished` - Unpublished\n* `blocked` - Blocked\n* `deleted` - Deleted"
       },
       "DiscussionResponse": {
         "type": "object",
@@ -438,6 +880,14 @@
           "conversation_id",
           "created"
         ]
+      },
+      "HistoryAxisEnum": {
+        "enum": [
+          "state",
+          "status"
+        ],
+        "type": "string",
+        "description": "* `state` - Lifecycle state\n* `status` - Publication status"
       },
       "ImageMetaStatusEnum": {
         "enum": [
@@ -539,6 +989,95 @@
           "width"
         ]
       },
+      "KindResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "category_required": {
+            "type": "boolean"
+          },
+          "drafts": {
+            "type": "boolean"
+          },
+          "premoderation": {
+            "type": "boolean"
+          },
+          "audience": {
+            "type": "boolean"
+          },
+          "discussion": {
+            "type": "boolean"
+          },
+          "lifecycle": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lifecycle"
+              }
+            ],
+            "nullable": true
+          },
+          "can_write": {
+            "type": "boolean"
+          },
+          "can_publish": {
+            "type": "boolean"
+          },
+          "can_assign": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "audience",
+          "can_assign",
+          "can_publish",
+          "can_write",
+          "categories",
+          "category_required",
+          "discussion",
+          "drafts",
+          "lifecycle",
+          "name",
+          "premoderation",
+          "title"
+        ]
+      },
+      "Lifecycle": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "initial": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/State"
+            }
+          }
+        },
+        "required": [
+          "initial",
+          "name",
+          "states"
+        ]
+      },
       "PatchedPostUpdateRequest": {
         "type": "object",
         "properties": {
@@ -561,6 +1100,26 @@
           "cover": {
             "type": "string",
             "maxLength": 255
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "audience": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "important": {
+            "type": "boolean"
           }
         }
       },
@@ -593,6 +1152,41 @@
             "type": "string",
             "default": "",
             "maxLength": 255
+          },
+          "category": {
+            "type": "string",
+            "default": "",
+            "maxLength": 64
+          },
+          "audience": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "important": {
+            "type": "boolean",
+            "default": false
+          },
+          "client_key": {
+            "type": "string",
+            "default": "",
+            "maxLength": 64
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentStatusEnum"
+              }
+            ],
+            "default": "published"
           }
         },
         "required": [
@@ -731,12 +1325,78 @@
             "items": {
               "$ref": "#/components/schemas/State"
             }
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentStatusEnum"
+            }
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              }
+            ],
+            "nullable": true
+          },
+          "audience": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "important": {
+            "type": "boolean"
+          },
+          "scope_seq": {
+            "type": "integer",
+            "nullable": true
+          },
+          "assignee_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "assignee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "assignable": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
+          "assignable",
+          "assignee",
+          "assignee_id",
+          "audience",
           "author",
           "author_id",
           "body",
+          "category",
           "cover",
           "created_at",
           "deletable",
@@ -744,16 +1404,39 @@
           "due_at",
           "editable",
           "edited_at",
+          "expired",
+          "expires_at",
           "id",
           "images",
+          "important",
           "kind",
           "overdue",
+          "published_at",
           "scope_key",
+          "scope_seq",
           "state",
           "state_changed_at",
           "status",
+          "statuses",
           "title",
-          "transitions"
+          "transitions",
+          "updated_at"
+        ]
+      },
+      "PublicationRequest": {
+        "type": "object",
+        "properties": {
+          "to_status": {
+            "$ref": "#/components/schemas/ContentStatusEnum"
+          },
+          "note": {
+            "type": "string",
+            "default": "",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "to_status"
         ]
       },
       "State": {
@@ -813,11 +1496,15 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "axis": {
+            "$ref": "#/components/schemas/HistoryAxisEnum"
           }
         },
         "required": [
           "actor",
           "actor_id",
+          "axis",
           "created_at",
           "from_state",
           "id",
@@ -836,6 +1523,11 @@
             "type": "string",
             "default": "",
             "maxLength": 1000
+          },
+          "from_state": {
+            "type": "string",
+            "default": "",
+            "maxLength": 32
           }
         },
         "required": [

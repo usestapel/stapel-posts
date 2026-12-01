@@ -37,6 +37,25 @@ BUILTIN_KINDS = {
         "discussion": True,
         # Notification types sent to the author on a state change ("" = none).
         "notify_state_change": "posts.state_changed",
+        # Publication. "drafts": a writer may keep a post as a draft.
+        "drafts": False,
+        # Capability that publishes (and unpublishes, approves, returns);
+        # "" = a writer publishes their own post directly.
+        "publish_capability": "",
+        # True: a writer without publish_capability submits to
+        # pending_moderation; False: they may only keep drafts.
+        "premoderation": False,
+        # Category vocabulary {key: {"label": i18n key}} (or a list of keys);
+        # empty = the kind has no categories.
+        "categories": {},
+        "category_required": False,
+        # Whether a post of this kind may be addressed to audience keys.
+        "audience": False,
+        # Notification type sent to the audience when an important post is
+        # first published ("" = none).
+        "notify_important": "",
+        # Notification type sent to a new assignee ("" = none).
+        "notify_assigned": "",
     },
 }
 
@@ -71,6 +90,21 @@ DEFAULTS = {
     "NOTIFY": True,
     # "{post_id}" template for notification and moderation links; "" = none.
     "POST_URL_TEMPLATE": "",
+    # comm Function {scope_key, user_id} -> {keys: [...]}: the audience keys
+    # the user belongs to in the scope. One call per request; the list is
+    # filtered in SQL. "" = nobody belongs to any key (addressed posts are
+    # seen by their author and publishers only).
+    "AUDIENCE_RESOLVER": "",
+    # comm Function {scope_key, keys, count_only} -> {user_ids?, count,
+    # unknown_keys}: validates keys, counts and lists recipients (empty keys
+    # = the whole scope). "" = audience keys are refused.
+    "AUDIENCE_RECIPIENTS": "",
+    # comm Function {scope_key, kind, lifecycle, due_hours} -> {due_hours}:
+    # per-scope override of a lifecycle's due_hours; "" = the lifecycle's.
+    "DUE_HOURS_FUNCTION": "",
+    # stapel-moderation target type registered for posts when moderation is
+    # installed and the host has not declared it; "" registers nothing.
+    "MODERATION_TARGET_TYPE": "posts_post",
 }
 
 posts_settings = AppSettings(

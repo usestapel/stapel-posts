@@ -30,12 +30,15 @@ def _schema(name: str) -> dict:
 
 
 def merge_users(from_user_id: str, into_user_id: str) -> dict:
-    from .models import Post, PostStateChange
+    from .models import Post, PostAssignment, PostStateChange
 
     with transaction.atomic():
         posts = Post.objects.filter(author_id=from_user_id).update(author_id=into_user_id)
         moves = PostStateChange.objects.filter(actor_id=from_user_id).update(actor_id=into_user_id)
-    return {"posts": posts, "moves": moves}
+        assigned = Post.objects.filter(assignee_id=from_user_id).update(assignee_id=into_user_id)
+        for field in ("assignee_id", "previous_assignee_id", "actor_id"):
+            assigned += PostAssignment.objects.filter(**{field: from_user_id}).update(**{field: into_user_id})
+    return {"posts": posts, "moves": moves, "assignments": assigned}
 
 
 @on_action("user.merged", schema=_schema("user.merged"))
@@ -52,11 +55,12 @@ def handle_user_merged(event):
 
 @on_action("moderation.completed", schema=_schema("moderation.completed"))
 def handle_moderation_completed(event):
+    from .conf import posts_settings
     from .models import ContentStatus
-    from .services import posts as post_service
+    from .services import publication
 
     payload = event.payload or {}
-    if payload.get("target_type") != TARGET_POST:
+    if payload.get("target_type") != (posts_settings.MODERATION_TARGET_TYPE or TARGET_POST):
         return
     key = str(payload.get("target_key") or "")
     decision = payload.get("decision")
@@ -69,6 +73,6 @@ def handle_moderation_completed(event):
         status = ContentStatus.PUBLISHED
     else:
         return
-    row = post_service.set_status(int(key), status)
+    row = publication.set_status(int(key), status)
     if row is None:
         logger.warning("moderation.completed for unknown post %s", key)

@@ -30,6 +30,8 @@ STABLE_COMPONENTS = {
     "PostResponse", "PostPage", "PostCreateRequest", "PatchedPostUpdateRequest",
     "TransitionRequest", "StateChangeResponse", "DiscussionResponse", "State",
     "AuthorCard", "ImageObject", "VariantMeta", "ContentStatusEnum", "ImageMetaStatusEnum",
+    "Category", "HistoryAxisEnum", "PublicationRequest", "AssignRequest", "AssignmentResponse",
+    "KindResponse", "Lifecycle", "AudiencePreviewResponse",
 }
 
 

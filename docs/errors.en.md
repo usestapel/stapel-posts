@@ -1,6 +1,6 @@
 # Errors — English
 
-`58` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
+`70` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
 
 | Code | Status | Params | Remediation | Text |
 |---|---|---|---|---|
@@ -20,11 +20,19 @@
 | `error.400.field.required` | 400 | `field` | `fix_input` | {field} is required |
 | `error.400.field.unique` | 400 | `field` | `fix_input` | {field} must be unique |
 | `error.400.invalid_ad_id` | 400 | — | `fix_input` | Invalid advertisement ID |
+| `error.400.posts_assignee_invalid` | 400 | — | `fix_input` | This person cannot be assigned here |
+| `error.400.posts_audience_invalid` | 400 | `keys` | `fix_input` | Unknown recipients: {keys} |
+| `error.400.posts_audience_not_allowed` | 400 | — | `fix_input` | This kind of post cannot be addressed to a group |
 | `error.400.posts_body_too_long` | 400 | `max` | `fix_input` | The text is longer than {max} characters |
+| `error.400.posts_category_required` | 400 | — | `fix_input` | Choose a category |
+| `error.400.posts_category_unknown` | 400 | `category` | `fix_input` | Unknown category {category} |
 | `error.400.posts_cover_not_an_image` | 400 | — | `fix_input` | The cover must be one of the post's images |
 | `error.400.posts_empty_post` | 400 | — | `fix_input` | A post needs a title, text or at least one image |
+| `error.400.posts_expires_in_past` | 400 | — | `fix_input` | The relevance date must be in the future |
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | This image is not a valid upload reference |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | This kind of post has no status to change |
+| `error.400.posts_note_required` | 400 | — | `fix_input` | Give a reason for this change |
+| `error.400.posts_status_not_allowed` | 400 | `status` | `fix_input` | A post of this kind cannot be saved as {status} |
 | `error.400.posts_title_not_allowed` | 400 | — | `fix_input` | This kind of post has no title |
 | `error.400.posts_title_required` | 400 | — | `fix_input` | This kind of post needs a title |
 | `error.400.posts_too_many_images` | 400 | `max` | `fix_input` | A post carries at most {max} images |
@@ -50,6 +58,8 @@
 | `error.408.request_timeout` | 408 | — | `retry` | Request timeout |
 | `error.409.conflict` | 409 | — | `fix_input` | Resource already exists |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | This post can no longer be edited |
+| `error.409.posts_state_conflict` | 409 | `state` | `retry` | The status has changed meanwhile; it is now {state} |
+| `error.409.posts_status_move_not_allowed` | 409 | `from_status`, `to_status` | `fix_input` | The publication cannot change from {from_status} to {to_status} |
 | `error.409.posts_transition_not_allowed` | 409 | `from_state`, `to_state` | `fix_input` | The status cannot change from {from_state} to {to_state} |
 | `error.410.gone` | 410 | — | `retry` | Resource has been permanently removed |
 | `error.413.payload_too_large` | 413 | — | `retry` | Request body is too large |
@@ -61,4 +71,6 @@
 | `error.429.too_many_requests` | 429 | — | `wait_and_retry` | Too many requests. Please try again later. |
 | `error.500.internal` | 500 | — | `contact_support` | Something went wrong |
 | `error.503.mandate_unavailable` | 503 | — | `retry` | Cannot verify workspace mandate right now |
+| `error.503.posts_assignee_unverifiable` | 503 | — | `wait_and_retry` | The assignee cannot be checked right now; try again shortly |
+| `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Recipients cannot be checked right now; try again shortly |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | Discussion is temporarily unavailable; try again shortly |

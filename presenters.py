@@ -11,15 +11,30 @@ from __future__ import annotations
 
 from stapel_core.django.swappable import declare_swap, get_presenter
 
-from .dto import AuthorCardDTO, PostDTO, StateChangeDTO, StateDTO
+from .dto import (
+    AssignmentDTO,
+    AuthorCardDTO,
+    CategoryDTO,
+    KindDTO,
+    LifecycleDTO,
+    PostDTO,
+    StateChangeDTO,
+    StateDTO,
+)
 
 POST_PRESENTER_KEY = "STAPEL_POSTS_POST_PRESENTER"
 STATE_CHANGE_PRESENTER_KEY = "STAPEL_POSTS_STATE_CHANGE_PRESENTER"
 DEFAULT_POST_PRESENTER = "stapel_posts.presenters.PostPresenter"
 DEFAULT_STATE_CHANGE_PRESENTER = "stapel_posts.presenters.StateChangePresenter"
+ASSIGNMENT_PRESENTER_KEY = "STAPEL_POSTS_ASSIGNMENT_PRESENTER"
+KIND_PRESENTER_KEY = "STAPEL_POSTS_KIND_PRESENTER"
+DEFAULT_ASSIGNMENT_PRESENTER = "stapel_posts.presenters.AssignmentPresenter"
+DEFAULT_KIND_PRESENTER = "stapel_posts.presenters.KindPresenter"
 
 declare_swap(POST_PRESENTER_KEY, DEFAULT_POST_PRESENTER)
 declare_swap(STATE_CHANGE_PRESENTER_KEY, DEFAULT_STATE_CHANGE_PRESENTER)
+declare_swap(ASSIGNMENT_PRESENTER_KEY, DEFAULT_ASSIGNMENT_PRESENTER)
+declare_swap(KIND_PRESENTER_KEY, DEFAULT_KIND_PRESENTER)
 
 
 def _card(cards: dict, user_id: str) -> AuthorCardDTO | None:
@@ -35,6 +50,18 @@ def _state(lifecycle, name: str) -> StateDTO | None:
     return StateDTO(name=name, label=lifecycle.label(name), terminal=lifecycle.is_terminal(name))
 
 
+def _status(name: str) -> StateDTO | None:
+    if not name:
+        return None
+    return StateDTO(name=name, label="", terminal=name == "deleted")
+
+
+def _category(kind, key: str) -> CategoryDTO | None:
+    if not key:
+        return None
+    return CategoryDTO(name=key, label=kind.category_label(key))
+
+
 class PostPresenter:
     """Posts -> PostDTOs for one request's viewer."""
 
@@ -46,14 +73,15 @@ class PostPresenter:
 
         from .kinds import UnknownKind, get_kind
         from .models import ContentStatus
-        from .services.access import may_moderate, may_transition, viewer_id
+        from .services.access import is_publisher, may_assign, may_moderate, viewer_id
         from .services.enrich import author_cards, image_objects
-        from .services.posts import author_may_edit, is_overdue
+        from .services.posts import EDITABLE_STATUSES, allowed_moves, author_may_edit, is_expired, is_overdue
+        from .services.publication import allowed_statuses
 
         posts = list(posts)
         viewer = viewer_id(request)
         now = timezone.now()
-        cards = author_cards(p.author_id for p in posts)
+        cards = author_cards([p.author_id for p in posts] + [p.assignee_id for p in posts if p.assignee_id])
         images = image_objects(ref for p in posts for ref in (p.images or []))
         out = []
         for post in posts:
@@ -64,8 +92,9 @@ class PostPresenter:
             lc = kind.lifecycle
             is_author = viewer is not None and viewer == str(post.author_id)
             moderator = may_moderate(request, post.scope_key, kind)
+            editor = moderator or is_publisher(request, post.scope_key, kind)
             live = post.status == ContentStatus.PUBLISHED
-            moves = lc.allowed(post.state) if lc and live and may_transition(request, post.scope_key, kind) else []
+            moves = allowed_moves(request, post, kind)
             out.append(PostDTO(
                 id=post.pk,
                 kind=post.kind,
@@ -83,10 +112,23 @@ class PostPresenter:
                 overdue=is_overdue(post, kind, now),
                 created_at=post.created_at,
                 edited_at=post.edited_at,
-                editable=live and ((is_author and author_may_edit(post, kind)) or moderator),
+                editable=post.status in EDITABLE_STATUSES and (
+                    (is_author and author_may_edit(post, kind)) or editor),
                 deletable=post.status != ContentStatus.DELETED and (is_author or moderator),
                 discussable=live and kind.discussion,
                 transitions=[_state(lc, s) for s in moves],
+                category=_category(kind, post.category),
+                audience=list(post.audience or []),
+                published_at=post.published_at,
+                expires_at=post.expires_at,
+                expired=is_expired(post, now),
+                important=bool(post.important),
+                scope_seq=post.scope_seq,
+                assignee_id=post.assignee_id,
+                assignee=_card(cards, post.assignee_id) if post.assignee_id else None,
+                assignable=bool(lc) and live and may_assign(request, post.scope_key, kind),
+                updated_at=post.updated_at,
+                statuses=allowed_statuses(request, post, kind),
             ))
         return out
 
@@ -99,18 +141,75 @@ class StateChangePresenter:
 
         changes = list(changes)
         cards = author_cards(c.actor_id for c in changes if c.actor_id)
-        return [
-            StateChangeDTO(
+        out = []
+        for c in changes:
+            if c.axis == "status":
+                from_state, to_state = _status(c.from_state), _status(c.to_state)
+            else:
+                from_state = _state(lifecycle, c.from_state)
+                to_state = _state(lifecycle, c.to_state) or StateDTO(name=c.to_state, label="", terminal=False)
+            out.append(StateChangeDTO(
                 id=c.pk,
-                from_state=_state(lifecycle, c.from_state),
-                to_state=_state(lifecycle, c.to_state) or StateDTO(name=c.to_state, label="", terminal=False),
+                from_state=from_state,
+                to_state=to_state,
                 actor_id=c.actor_id,
                 actor=_card(cards, c.actor_id) if c.actor_id else None,
                 note=c.note,
                 created_at=c.created_at,
+                axis=c.axis,
+            ))
+        return out
+
+
+class AssignmentPresenter:
+    """Assignment rows -> AssignmentDTOs."""
+
+    def present_many(self, rows) -> list[AssignmentDTO]:
+        from .services.enrich import author_cards
+
+        rows = list(rows)
+        cards = author_cards({u for r in rows for u in (r.assignee_id, r.actor_id) if u})
+        return [
+            AssignmentDTO(
+                id=r.pk,
+                assignee_id=r.assignee_id,
+                assignee=_card(cards, r.assignee_id) if r.assignee_id else None,
+                previous_assignee_id=r.previous_assignee_id,
+                actor_id=r.actor_id,
+                actor=_card(cards, r.actor_id) if r.actor_id else None,
+                note=r.note,
+                created_at=r.created_at,
             )
-            for c in changes
+            for r in rows
         ]
+
+
+class KindPresenter:
+    """Kinds -> KindDTOs for one request's viewer in its scope."""
+
+    def present_many(self, kinds, request, scope_key: str) -> list[KindDTO]:
+        from .services.access import is_publisher, may_assign, may_publish_own, may_write
+
+        out = []
+        for kind in kinds:
+            lc = kind.lifecycle
+            out.append(KindDTO(
+                name=kind.name,
+                title=kind.title,
+                categories=[_category(kind, key) for key in kind.categories],
+                category_required=kind.category_required,
+                drafts=kind.drafts,
+                premoderation=kind.premoderation,
+                audience=kind.audience,
+                discussion=kind.discussion,
+                lifecycle=LifecycleDTO(
+                    name=lc.name, initial=lc.initial, states=[_state(lc, s) for s in lc.states],
+                ) if lc else None,
+                can_write=may_write(request, scope_key, kind),
+                can_publish=may_publish_own(request, scope_key, kind) or is_publisher(request, scope_key, kind),
+                can_assign=may_assign(request, scope_key, kind),
+            ))
+        return out
 
 
 def get_post_presenter() -> type:
@@ -121,7 +220,16 @@ def get_state_change_presenter() -> type:
     return get_presenter(STATE_CHANGE_PRESENTER_KEY, default=DEFAULT_STATE_CHANGE_PRESENTER)
 
 
+def get_assignment_presenter() -> type:
+    return get_presenter(ASSIGNMENT_PRESENTER_KEY, default=DEFAULT_ASSIGNMENT_PRESENTER)
+
+
+def get_kind_presenter() -> type:
+    return get_presenter(KIND_PRESENTER_KEY, default=DEFAULT_KIND_PRESENTER)
+
+
 __all__ = [
-    "POST_PRESENTER_KEY", "STATE_CHANGE_PRESENTER_KEY", "PostPresenter", "StateChangePresenter",
-    "get_post_presenter", "get_state_change_presenter",
+    "ASSIGNMENT_PRESENTER_KEY", "KIND_PRESENTER_KEY", "POST_PRESENTER_KEY", "STATE_CHANGE_PRESENTER_KEY",
+    "AssignmentPresenter", "KindPresenter", "PostPresenter", "StateChangePresenter",
+    "get_assignment_presenter", "get_kind_presenter", "get_post_presenter", "get_state_change_presenter",
 ]

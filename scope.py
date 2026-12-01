@@ -27,6 +27,13 @@ class ScopeProvider:
         kind's write, moderate and transition capabilities."""
         raise NotImplementedError
 
+    def member_holds(self, scope_key: str, user_id: str, capability: str) -> bool:
+        """Does user ``user_id`` (not the caller) hold ``capability`` in
+        ``scope_key``? Asked when a post is assigned to someone. Optional:
+        a provider that does not answer makes assignment answer 503
+        ``posts_assignee_unverifiable`` (and system check W003 says so)."""
+        raise NotImplementedError
+
 
 class DefaultScopeProvider(MandateScopeMixin, ScopeProvider):
     """Single global scope (``""``). Every authenticated caller reads; a
@@ -46,6 +53,22 @@ class DefaultScopeProvider(MandateScopeMixin, ScopeProvider):
 
     def has_capability(self, request, scope_key: str, capability: str) -> bool:
         return self.mandate_admits(request)
+
+    def member_holds(self, scope_key: str, user_id: str, capability: str) -> bool:
+        """An existing, active account — mandated unless standalone."""
+        from types import SimpleNamespace
+
+        from django.contrib.auth import get_user_model
+
+        from django.core.exceptions import ValidationError
+
+        try:
+            user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+        except (TypeError, ValueError, ValidationError):
+            user = None
+        if user is None:
+            return False
+        return self.mandate_admits(SimpleNamespace(user=user))
 
 
 def get_scope_provider() -> ScopeProvider:

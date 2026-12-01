@@ -33,8 +33,34 @@
       {
         "kind": "http",
         "order": 3,
-        "note": "Publish a post of a kind the caller may write",
+        "note": "Read the kinds, categories and statuses of the space",
         "note_key": "flow.posts.publish.step.3.note",
+        "ref": "stapel_posts.views.KindsView.get",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/posts/api/v1/posts/kinds/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 4,
+        "note": "Count the recipients of the chosen audience",
+        "note_key": "flow.posts.publish.step.4.note",
+        "ref": "stapel_posts.views.AudiencePreviewView.get",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/posts/api/v1/posts/audience/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 5,
+        "note": "Publish a post, keep a draft or submit it for moderation",
+        "note_key": "flow.posts.publish.step.5.note",
         "ref": "stapel_posts.views.PostsView.post",
         "endpoints": [
           {
@@ -45,9 +71,9 @@
       },
       {
         "kind": "http",
-        "order": 4,
+        "order": 6,
         "note": "Open one post",
-        "note_key": "flow.posts.publish.step.4.note",
+        "note_key": "flow.posts.publish.step.6.note",
         "ref": "stapel_posts.views.PostDetailView.get",
         "endpoints": [
           {
@@ -58,9 +84,22 @@
       },
       {
         "kind": "http",
-        "order": 5,
+        "order": 7,
+        "note": "Submit, approve, publish or unpublish the post",
+        "note_key": "flow.posts.publish.step.7.note",
+        "ref": "stapel_posts.views.PostPublicationView.post",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/posts/api/v1/posts/<int:post_id>/publication/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 8,
         "note": "Edit the post",
-        "note_key": "flow.posts.publish.step.5.note",
+        "note_key": "flow.posts.publish.step.8.note",
         "ref": "stapel_posts.views.PostDetailView.patch",
         "endpoints": [
           {
@@ -71,9 +110,9 @@
       },
       {
         "kind": "http",
-        "order": 6,
+        "order": 9,
         "note": "Delete the post",
-        "note_key": "flow.posts.publish.step.6.note",
+        "note_key": "flow.posts.publish.step.9.note",
         "ref": "stapel_posts.views.PostDetailView.delete",
         "endpoints": [
           {
@@ -84,9 +123,9 @@
       },
       {
         "kind": "http",
-        "order": 7,
+        "order": 10,
         "note": "Open the post's discussion room",
-        "note_key": "flow.posts.publish.step.7.note",
+        "note_key": "flow.posts.publish.step.10.note",
         "ref": "stapel_posts.views.PostDiscussionView.post",
         "endpoints": [
           {
@@ -97,10 +136,17 @@
       },
       {
         "kind": "action",
-        "order": 8,
+        "order": 11,
         "note": "The new post is announced (identity only)",
-        "note_key": "flow.posts.publish.step.8.note",
+        "note_key": "flow.posts.publish.step.11.note",
         "ref": "posts.post.created"
+      },
+      {
+        "kind": "action",
+        "order": 12,
+        "note": "The post reaches its audience; an important one is announced once",
+        "note_key": "flow.posts.publish.step.12.note",
+        "ref": "posts.post.published"
       }
     ]
   },
@@ -138,8 +184,21 @@
       {
         "kind": "http",
         "order": 3,
-        "note": "Read the status history",
+        "note": "A processor assigns the request",
         "note_key": "flow.posts.track.step.3.note",
+        "ref": "stapel_posts.views.PostAssignView.post",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/posts/api/v1/posts/<int:post_id>/assign/"
+          }
+        ]
+      },
+      {
+        "kind": "http",
+        "order": 4,
+        "note": "Read the status history",
+        "note_key": "flow.posts.track.step.4.note",
         "ref": "stapel_posts.views.PostHistoryView.get",
         "endpoints": [
           {
@@ -149,11 +208,31 @@
         ]
       },
       {
+        "kind": "http",
+        "order": 5,
+        "note": "Read who handled the request",
+        "note_key": "flow.posts.track.step.5.note",
+        "ref": "stapel_posts.views.PostAssignmentsView.get",
+        "endpoints": [
+          {
+            "method": "GET",
+            "path": "/posts/api/v1/posts/<int:post_id>/assignments/"
+          }
+        ]
+      },
+      {
         "kind": "action",
-        "order": 4,
+        "order": 6,
         "note": "The status change is announced",
-        "note_key": "flow.posts.track.step.4.note",
+        "note_key": "flow.posts.track.step.6.note",
         "ref": "posts.post.state_changed"
+      },
+      {
+        "kind": "action",
+        "order": 7,
+        "note": "The assignment is announced",
+        "note_key": "flow.posts.track.step.7.note",
+        "ref": "posts.post.assigned"
       }
     ]
   }

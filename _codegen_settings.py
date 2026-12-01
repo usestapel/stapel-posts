@@ -33,6 +33,7 @@ def settings_kwargs(
             ],
         })
     return dict(
+        DATABASES=_databases(),
         SECRET_KEY="test-secret-key-not-for-production",
         INSTALLED_APPS=[
             "django.contrib.contenttypes",
@@ -47,7 +48,6 @@ def settings_kwargs(
             "stapel_posts",
         ],
         AUTH_USER_MODEL="users.User",
-        DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
         USE_TZ=True,
         ROOT_URLCONF=root_urlconf,
@@ -72,9 +72,28 @@ def settings_kwargs(
             "django.contrib.auth.middleware.AuthenticationMiddleware",
             "django.contrib.messages.middleware.MessageMiddleware",
         ],
-        MIGRATION_MODULES={"users": None},
+        # Unmigrated users table on SQLite (fast); PostgreSQL checks the
+        # foreign keys of a synced table at once, so it runs the migrations.
+        MIGRATION_MODULES={} if _databases()["default"]["ENGINE"].endswith("postgresql") else {"users": None},
         REST_FRAMEWORK=rest_framework,
     )
+
+
+def _databases() -> dict:
+    """SQLite in memory; PostgreSQL from the libpq PG* variables when
+    ``STAPEL_POSTS_TEST_DATABASE=postgres`` (the concurrency tests)."""
+    import os
+
+    if os.environ.get("STAPEL_POSTS_TEST_DATABASE") == "postgres":  # noqa: CFG001 — test harness
+        return {"default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("PGDATABASE", "posts"),  # noqa: CFG001 — test-harness database, not a module knob
+            "USER": os.environ.get("PGUSER", "postgres"),  # noqa: CFG001 — test-harness database, not a module knob
+            "PASSWORD": os.environ.get("PGPASSWORD", ""),  # noqa: CFG001 — test-harness database, not a module knob
+            "HOST": os.environ.get("PGHOST", "localhost"),  # noqa: CFG001 — test-harness database, not a module knob
+            "PORT": os.environ.get("PGPORT", "5432"),  # noqa: CFG001 — test-harness database, not a module knob
+        }}
+    return {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 
 
 #: Forced on drf-spectacular's singleton so a single-module instance derives
@@ -85,10 +104,11 @@ CODEGEN_SCHEMA_PATH_PREFIX = "/"
 def enum_name_overrides() -> dict:
     """Stable enum component names (stapel-schema-lint SCH004). Called after
     ``django.setup()``."""
-    from stapel_posts.models import ContentStatus
+    from stapel_posts.models import ContentStatus, HistoryAxis
     from stapel_posts.serializers import IMAGE_META_STATUSES
 
     return {
         "ContentStatusEnum": ContentStatus,
+        "HistoryAxisEnum": HistoryAxis,
         "ImageMetaStatusEnum": list(IMAGE_META_STATUSES),
     }

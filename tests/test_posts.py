@@ -103,7 +103,8 @@ class TestWriting:
     def test_created_is_announced(self, kinds, user, client_for, captured_events):
         kinds.add(user)
         client_for(user).post(f"{V1}/posts/", {"kind": "post", "body": "x"}, format="json")
-        assert [e.payload["kind"] for e in captured_events] == ["post"]
+        assert [(e.event_type, e.payload["kind"]) for e in captured_events] == [
+            ("posts.post.created", "post"), ("posts.post.published", "post")]
 
 
 class TestReading:

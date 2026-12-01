@@ -99,3 +99,46 @@ class FakeChat(_FakeFunction):
         if created:
             self.rooms[key] = f"room-{len(self.rooms) + 1}"
         return {"conversation_id": self.rooms[key], "created": created}
+
+
+class FakeAudienceResolver(_FakeFunction):
+    """``AUDIENCE_RESOLVER``: the keys each user belongs to."""
+
+    name = "test.audience_keys"
+
+    def __init__(self):
+        super().__init__()
+        self.membership: dict[str, list[str]] = {}
+
+    def __call__(self, payload):
+        self.calls.append(dict(payload))
+        if self.fail:
+            raise RuntimeError("directory is down")
+        return {"keys": list(self.membership.get(str(payload["user_id"]), []))}
+
+
+class FakeAudienceRecipients(_FakeFunction):
+    """``AUDIENCE_RECIPIENTS``: who is behind each key; [] = everyone."""
+
+    name = "test.audience_recipients"
+
+    def __init__(self, resolver: FakeAudienceResolver):
+        super().__init__()
+        self.resolver = resolver
+        self.keys: set[str] = set()
+        self.everyone: set[str] = set()
+
+    def __call__(self, payload):
+        self.calls.append(dict(payload))
+        if self.fail:
+            raise RuntimeError("directory is down")
+        keys = list(payload["keys"])
+        unknown = [k for k in keys if k not in self.keys]
+        if keys:
+            ids = {u for u, ks in self.resolver.membership.items() if set(ks) & set(keys)}
+        else:
+            ids = set(self.everyone)
+        out = {"count": len(ids), "unknown_keys": unknown}
+        if not payload.get("count_only"):
+            out["user_ids"] = sorted(ids)
+        return out

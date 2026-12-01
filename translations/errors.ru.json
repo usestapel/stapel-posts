@@ -1,9 +1,17 @@
 {
+  "error.400.posts_assignee_invalid": "Этого человека нельзя назначить здесь",
+  "error.400.posts_audience_invalid": "Неизвестные получатели: {keys}",
+  "error.400.posts_audience_not_allowed": "Этот вид поста нельзя адресовать группе",
   "error.400.posts_body_too_long": "Текст длиннее {max} символов",
+  "error.400.posts_category_required": "Выберите категорию",
+  "error.400.posts_category_unknown": "Неизвестная категория {category}",
   "error.400.posts_cover_not_an_image": "Обложка должна быть одним из изображений поста",
   "error.400.posts_empty_post": "Посту нужен заголовок, текст или хотя бы одно изображение",
+  "error.400.posts_expires_in_past": "Дата актуальности должна быть в будущем",
   "error.400.posts_image_ref_invalid": "Это изображение не является корректной ссылкой на загрузку",
   "error.400.posts_no_lifecycle": "У этого вида поста нет статуса, который можно изменить",
+  "error.400.posts_note_required": "Укажите причину изменения",
+  "error.400.posts_status_not_allowed": "Пост этого вида нельзя сохранить как {status}",
   "error.400.posts_title_not_allowed": "У этого вида поста нет заголовка",
   "error.400.posts_title_required": "Для этого вида поста нужен заголовок",
   "error.400.posts_too_many_images": "К посту можно прикрепить не более {max} изображений",
@@ -12,6 +20,10 @@
   "error.403.posts_write_requires_account": "Войдите, чтобы публиковать",
   "error.404.posts_post_not_found": "Пост не найден",
   "error.409.posts_not_editable": "Этот пост больше нельзя редактировать",
+  "error.409.posts_state_conflict": "Статус уже изменился, сейчас он {state}",
+  "error.409.posts_status_move_not_allowed": "Публикацию нельзя перевести из {from_status} в {to_status}",
   "error.409.posts_transition_not_allowed": "Статус нельзя изменить с {from_state} на {to_state}",
+  "error.503.posts_assignee_unverifiable": "Сейчас нельзя проверить исполнителя, попробуйте чуть позже",
+  "error.503.posts_audience_unavailable": "Сейчас нельзя проверить получателей, попробуйте чуть позже",
   "error.503.posts_discussion_unavailable": "Обсуждение временно недоступно, попробуйте чуть позже"
 }

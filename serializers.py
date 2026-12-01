@@ -45,6 +45,17 @@ class StateSerializer(serializers.Serializer):
     terminal = serializers.BooleanField()
 
 
+class CategorySerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=m.CATEGORY_MAX_LENGTH)
+    label = serializers.CharField(max_length=255, allow_blank=True)
+
+
+def _audience_field(**extra):
+    return serializers.ListField(
+        child=serializers.CharField(max_length=m.AUDIENCE_KEY_MAX_LENGTH), max_length=50, **extra,
+    )
+
+
 class PostResponseSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     kind = serializers.CharField(max_length=m.KIND_MAX_LENGTH)
@@ -66,6 +77,18 @@ class PostResponseSerializer(serializers.Serializer):
     deletable = serializers.BooleanField()
     discussable = serializers.BooleanField()
     transitions = StateSerializer(many=True)
+    statuses = serializers.ListField(child=serializers.ChoiceField(choices=m.ContentStatus.choices))
+    category = CategorySerializer(allow_null=True)
+    audience = _audience_field()
+    published_at = serializers.DateTimeField(allow_null=True)
+    expires_at = serializers.DateTimeField(allow_null=True)
+    expired = serializers.BooleanField()
+    important = serializers.BooleanField()
+    scope_seq = serializers.IntegerField(allow_null=True)
+    assignee_id = serializers.CharField(max_length=m.USER_ID_MAX_LENGTH, allow_blank=True)
+    assignee = AuthorCardSerializer(allow_null=True)
+    assignable = serializers.BooleanField()
+    updated_at = serializers.DateTimeField()
 
 
 class PostPageSerializer(serializers.Serializer):
@@ -94,6 +117,15 @@ class PostCreateRequestSerializer(serializers.Serializer):
     images = _images_field(required=False, default=list)
     cover = serializers.CharField(max_length=m.IMAGE_REF_MAX_LENGTH, required=False, allow_blank=True,
                                   default="")
+    category = serializers.CharField(max_length=m.CATEGORY_MAX_LENGTH, required=False, allow_blank=True,
+                                     default="")
+    audience = _audience_field(required=False, default=list)
+    expires_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    important = serializers.BooleanField(required=False, default=False)
+    client_key = serializers.CharField(max_length=m.CLIENT_KEY_MAX_LENGTH, required=False, allow_blank=True,
+                                       default="")
+    status = serializers.ChoiceField(choices=m.ContentStatus.choices, required=False,
+                                     default=m.ContentStatus.PUBLISHED)
 
 
 class PostUpdateRequestSerializer(serializers.Serializer):
@@ -102,11 +134,65 @@ class PostUpdateRequestSerializer(serializers.Serializer):
                                  trim_whitespace=False)
     images = _images_field(required=False)
     cover = serializers.CharField(max_length=m.IMAGE_REF_MAX_LENGTH, required=False, allow_blank=True)
+    category = serializers.CharField(max_length=m.CATEGORY_MAX_LENGTH, required=False, allow_blank=True)
+    audience = _audience_field(required=False)
+    expires_at = serializers.DateTimeField(required=False, allow_null=True)
+    important = serializers.BooleanField(required=False)
 
 
 class TransitionRequestSerializer(serializers.Serializer):
     to_state = serializers.CharField(max_length=m.STATE_MAX_LENGTH)
     note = serializers.CharField(max_length=m.NOTE_MAX_LENGTH, required=False, allow_blank=True, default="")
+    from_state = serializers.CharField(max_length=m.STATE_MAX_LENGTH, required=False, allow_blank=True,
+                                       default="")
+
+
+class PublicationRequestSerializer(serializers.Serializer):
+    to_status = serializers.ChoiceField(choices=m.ContentStatus.choices)
+    note = serializers.CharField(max_length=m.NOTE_MAX_LENGTH, required=False, allow_blank=True, default="")
+
+
+class AssignRequestSerializer(serializers.Serializer):
+    assignee_id = serializers.CharField(max_length=m.USER_ID_MAX_LENGTH, allow_blank=True)
+    note = serializers.CharField(max_length=m.NOTE_MAX_LENGTH, required=False, allow_blank=True, default="")
+
+
+class AssignmentResponseSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    assignee_id = serializers.CharField(max_length=m.USER_ID_MAX_LENGTH, allow_blank=True)
+    assignee = AuthorCardSerializer(allow_null=True)
+    previous_assignee_id = serializers.CharField(max_length=m.USER_ID_MAX_LENGTH, allow_blank=True)
+    actor_id = serializers.CharField(max_length=m.USER_ID_MAX_LENGTH, allow_blank=True)
+    actor = AuthorCardSerializer(allow_null=True)
+    note = serializers.CharField(max_length=m.NOTE_MAX_LENGTH, allow_blank=True)
+    created_at = serializers.DateTimeField()
+
+
+class LifecycleSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=64)
+    initial = serializers.CharField(max_length=m.STATE_MAX_LENGTH)
+    states = StateSerializer(many=True)
+
+
+class KindResponseSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=m.KIND_MAX_LENGTH)
+    title = serializers.CharField(max_length=16)
+    categories = CategorySerializer(many=True)
+    category_required = serializers.BooleanField()
+    drafts = serializers.BooleanField()
+    premoderation = serializers.BooleanField()
+    audience = serializers.BooleanField()
+    discussion = serializers.BooleanField()
+    lifecycle = LifecycleSerializer(allow_null=True)
+    can_write = serializers.BooleanField()
+    can_publish = serializers.BooleanField()
+    can_assign = serializers.BooleanField()
+
+
+class AudiencePreviewResponseSerializer(serializers.Serializer):
+    keys = _audience_field()
+    unknown_keys = serializers.ListField(child=serializers.CharField(max_length=m.AUDIENCE_KEY_MAX_LENGTH))
+    recipients = serializers.IntegerField()
 
 
 class StateChangeResponseSerializer(serializers.Serializer):
@@ -117,6 +203,7 @@ class StateChangeResponseSerializer(serializers.Serializer):
     actor = AuthorCardSerializer(allow_null=True)
     note = serializers.CharField(max_length=m.NOTE_MAX_LENGTH, allow_blank=True)
     created_at = serializers.DateTimeField()
+    axis = serializers.ChoiceField(choices=m.HistoryAxis.choices)
 
 
 class DiscussionResponseSerializer(serializers.Serializer):

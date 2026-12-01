@@ -129,7 +129,8 @@ def captured_events():
     def _handler(event):
         collected.append(event)
 
-    names = ["posts.post.created", "posts.post.deleted", "posts.post.state_changed"]
+    names = ["posts.post.created", "posts.post.deleted", "posts.post.state_changed",
+             "posts.post.status_changed", "posts.post.published", "posts.post.assigned"]
     for name in names:
         subscribe_action(name, _handler)
     try:
@@ -139,3 +140,24 @@ def captured_events():
             handlers = action_registry._subscribers.get(name, [])
             if _handler in handlers:
                 handlers.remove(_handler)
+
+
+@pytest.fixture
+def audience_fns(settings):
+    """Fake host audience Functions, wired into STAPEL_POSTS."""
+    from stapel_posts.tests.fakes import FakeAudienceRecipients, FakeAudienceResolver
+
+    resolver = FakeAudienceResolver()
+    recipients = FakeAudienceRecipients(resolver)
+    resolver.install()
+    recipients.install()
+    settings.STAPEL_POSTS = {
+        **getattr(settings, "STAPEL_POSTS", {}),
+        "AUDIENCE_RESOLVER": resolver.name,
+        "AUDIENCE_RECIPIENTS": recipients.name,
+    }
+    try:
+        yield resolver, recipients
+    finally:
+        resolver.uninstall()
+        recipients.uninstall()

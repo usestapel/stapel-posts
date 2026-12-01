@@ -52,7 +52,9 @@ def _operations():
 OPERATIONS = _operations()
 
 
-KINDS = {"appeal": {"lifecycle": "appeal", "title": "required"}}
+KINDS = {"appeal": {"lifecycle": "appeal", "title": "required", "categories": ["a", "b"]},
+         "bulletin": {"drafts": True, "premoderation": True, "publish_capability": "posts.process",
+                      "audience": True, "title": "required"}}
 LIFECYCLES = {"appeal": {
     "initial": "new",
     "states": {"new": {"label": "s.new"}, "done": {"label": "s.done", "terminal": True}},
@@ -64,7 +66,8 @@ LIFECYCLES = {"appeal": {
 
 class Env:
     def __init__(self, client_for, user, other_user, space, cards, chat, settings):
-        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "KINDS": KINDS, "LIFECYCLES": LIFECYCLES}
+        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "KINDS": KINDS, "LIFECYCLES": LIFECYCLES,
+                                 "SCOPE_PROVIDER": "stapel_posts.tests.test_tracking.AssigningScope"}
         space.add(user, "posts.process")
         space.add(other_user)
         self.client_for, self.user, self.other = client_for, user, other_user
@@ -115,6 +118,54 @@ def r_history(env):
             env.client.get(f"{V1}/posts/{_populated(env).pk}/history/")]
 
 
+def r_replay(env):
+    payload = {"kind": "post", "body": "x", "client_key": "k-1"}
+    env.client.post(f"{V1}/posts/", payload, format="json")
+    return [env.client.post(f"{V1}/posts/", payload, format="json")]
+
+
+def r_publication(env):
+    draft = env.client.post(f"{V1}/posts/", {"kind": "bulletin", "status": "draft"}, format="json").json()
+    env.client.patch(f"{V1}/posts/{draft['id']}/", {"title": "Notice"}, format="json")
+    return [env.client.post(f"{V1}/posts/{draft['id']}/publication/", {"to_status": "published"},
+                            format="json")]
+
+
+def r_assign(env):
+    return [env.client.post(f"{V1}/posts/{_appeal(env)}/assign/", {"assignee_id": str(env.user.pk)},
+                            format="json")]
+
+
+def r_assignments(env):
+    post_id = _appeal(env)
+    empty = env.client.get(f"{V1}/posts/{post_id}/assignments/")
+    env.client.post(f"{V1}/posts/{post_id}/assign/", {"assignee_id": str(env.user.pk)}, format="json")
+    return [env.client.get(f"{V1}/posts/{post_id}/assignments/"), empty]
+
+
+def r_kinds(env):
+    return [env.client.get(f"{V1}/posts/kinds/")]
+
+
+def r_audience(env):
+    from .fakes import FakeAudienceRecipients, FakeAudienceResolver
+
+    resolver = FakeAudienceResolver()
+    recipients = FakeAudienceRecipients(resolver)
+    recipients.keys, recipients.everyone = {"g:1"}, {str(env.user.pk)}
+    resolver.install()
+    recipients.install()
+    try:
+        from django.conf import settings
+
+        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "AUDIENCE_RECIPIENTS": recipients.name}
+        return [env.client.get(f"{V1}/posts/audience/?kind=bulletin&keys=g:1,g:2"),
+                env.client.get(f"{V1}/posts/audience/?kind=bulletin")]
+    finally:
+        resolver.uninstall()
+        recipients.uninstall()
+
+
 def r_discussion(env):
     return [env.client.post(f"{V1}/posts/{_populated(env).pk}/discussion/")]
 
@@ -127,6 +178,12 @@ RECIPES = {
     ("POST", "/posts/api/v1/posts/{post_id}/transition/", 200): r_transition,
     ("GET", "/posts/api/v1/posts/{post_id}/history/", 200): r_history,
     ("POST", "/posts/api/v1/posts/{post_id}/discussion/", 200): r_discussion,
+    ("POST", "/posts/api/v1/posts/", 200): r_replay,
+    ("POST", "/posts/api/v1/posts/{post_id}/publication/", 200): r_publication,
+    ("POST", "/posts/api/v1/posts/{post_id}/assign/", 200): r_assign,
+    ("GET", "/posts/api/v1/posts/{post_id}/assignments/", 200): r_assignments,
+    ("GET", "/posts/api/v1/posts/kinds/", 200): r_kinds,
+    ("GET", "/posts/api/v1/posts/audience/", 200): r_audience,
 }
 
 

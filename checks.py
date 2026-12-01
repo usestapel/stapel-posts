@@ -3,13 +3,19 @@
 - E001  a ``KINDS`` policy holds an unknown value or names a lifecycle that
         ``LIFECYCLES`` does not define.
 - E002  a ``LIFECYCLES`` entry is inconsistent: ``initial`` not a state, a
-        transition from/to an unknown state, a terminal state with outgoing
-        transitions, or no ``transition_capability``.
+        transition from/to an unknown state, a self-loop, a terminal state
+        with outgoing transitions, or an unreadable rule (an actor that is
+        neither ``author`` nor ``capability:<name>``, a bare target with no
+        ``transition_capability``).
 - E003  ``MAX_IMAGES`` outside 0..100 or ``MAX_BODY_LENGTH`` outside 1..20000.
 - E004  ``SCOPE_PROVIDER`` is not a ``ScopeProvider``.
 - E005 / W002  the shipped single-scope provider in a deployment that has
         workspaces (error) or a standalone one (warning).
+- E006  a kind with ``audience: True`` while ``AUDIENCE_RECIPIENTS`` is empty
+        (every addressed write would answer 503).
 - W001  ``DISCUSSION_FUNCTION`` is not reachable here: discussions answer 503.
+- W003  the scope provider does not implement ``member_holds``: assigning a
+        post answers 503 ``posts_assignee_unverifiable``.
 """
 from django.core import checks
 
@@ -34,9 +40,16 @@ def check_kinds(app_configs, **kwargs):
         lc = policy.get("lifecycle") or ""
         if lc and lc not in lifecycles:
             problems.append(f"lifecycle {lc!r} is not in LIFECYCLES")
-        if policy.get("read") == "author" and not (lc or policy.get("moderate_capability")):
-            problems.append("read='author' needs a lifecycle or a moderate_capability, "
-                            "or nobody but the author can ever see it")
+        if policy.get("read") == "author" and not (
+                lc or policy.get("moderate_capability") or policy.get("publish_capability")):
+            problems.append("read='author' needs a lifecycle, a moderate_capability or a "
+                            "publish_capability, or nobody but the author can ever see it")
+        if not isinstance(policy.get("categories") or {}, (dict, list, tuple)):
+            problems.append("categories must be a dict {key: {label}} or a list of keys")
+        if policy.get("category_required") and not policy.get("categories"):
+            problems.append("category_required without categories")
+        if policy.get("premoderation") and not policy.get("publish_capability"):
+            problems.append("premoderation needs a publish_capability (who approves)")
         for problem in problems:
             findings.append(checks.Error(
                 f"STAPEL_POSTS['KINDS'][{name!r}]: {problem}.", id="stapel_posts.E001",
@@ -48,23 +61,31 @@ def check_kinds(app_configs, **kwargs):
 def check_lifecycles(app_configs, **kwargs):
     from .conf import posts_settings
 
+    from .kinds import InvalidRule, parse_rule
+
     findings = []
     for name, raw in dict(posts_settings.LIFECYCLES or {}).items():
         raw = raw or {}
         states = dict(raw.get("states") or {})
+        default_cap = str(raw.get("transition_capability") or "")
         problems = []
         if raw.get("initial") not in states:
             problems.append("initial is not one of its states")
-        for src, targets in dict(raw.get("transitions") or {}).items():
+        for src, rules in dict(raw.get("transitions") or {}).items():
             if src not in states:
                 problems.append(f"transition from unknown state {src!r}")
-            elif (states.get(src) or {}).get("terminal") and targets:
+            elif (states.get(src) or {}).get("terminal") and rules:
                 problems.append(f"terminal state {src!r} has outgoing transitions")
-            for dst in targets or []:
-                if dst not in states:
-                    problems.append(f"transition to unknown state {dst!r}")
-        if not raw.get("transition_capability"):
-            problems.append("transition_capability is empty, so nobody can move a post")
+            for raw_rule in rules or []:
+                try:
+                    rule = parse_rule(raw_rule, default_cap)
+                except InvalidRule as exc:
+                    problems.append(f"from {src!r}: {exc}")
+                    continue
+                if rule.to not in states:
+                    problems.append(f"transition to unknown state {rule.to!r}")
+                elif rule.to == src:
+                    problems.append(f"self-loop on {src!r}")
         for problem in problems:
             findings.append(checks.Error(
                 f"STAPEL_POSTS['LIFECYCLES'][{name!r}]: {problem}.", id="stapel_posts.E002",
@@ -113,6 +134,42 @@ def check_scope_provider(app_configs, **kwargs):
         warning_id="stapel_posts.W002",
         isolates="post",
     )
+
+
+@checks.register(checks.Tags.compatibility)
+def check_audience(app_configs, **kwargs):
+    from .conf import posts_settings
+    from .kinds import kind_policies
+
+    if posts_settings.AUDIENCE_RECIPIENTS:
+        return []
+    return [
+        checks.Error(
+            f"STAPEL_POSTS['KINDS'][{name!r}] has audience=True but AUDIENCE_RECIPIENTS is empty: "
+            "addressed posts cannot be validated.",
+            hint="Point AUDIENCE_RECIPIENTS (and AUDIENCE_RESOLVER) at the host's audience Functions.",
+            id="stapel_posts.E006",
+        )
+        for name, policy in kind_policies().items() if policy.get("audience")
+    ]
+
+
+@checks.register(checks.Tags.compatibility)
+def check_assignment(app_configs, **kwargs):
+    from .conf import posts_settings
+    from .scope import ScopeProvider
+
+    provider = posts_settings.SCOPE_PROVIDER
+    target = provider if isinstance(provider, type) else type(provider)
+    if not (isinstance(target, type) and issubclass(target, ScopeProvider)):
+        return []
+    if not posts_settings.LIFECYCLES or target.member_holds is not ScopeProvider.member_holds:
+        return []
+    return [checks.Warning(
+        "STAPEL_POSTS['SCOPE_PROVIDER'] does not implement member_holds(scope_key, user_id, "
+        "capability): assigning a post will answer error.503.posts_assignee_unverifiable.",
+        id="stapel_posts.W003",
+    )]
 
 
 @checks.register(checks.Tags.compatibility)

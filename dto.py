@@ -30,12 +30,21 @@ class StateDTO:
 
 
 @dataclass
+class CategoryDTO:
+    """A kind's category: machine key and its i18n label key."""
+
+    name: str
+    label: str
+
+
+@dataclass
 class PostDTO:
     """A post as its viewer sees it.
 
     ``state`` is null for a kind without a lifecycle. ``transitions`` lists
     the states THIS viewer may move the post to (empty when they may not
-    move it). ``cover`` is the chosen main image, or null.
+    move it); ``statuses`` the publication statuses they may move it to.
+    ``cover`` is the chosen main image, or null.
     """
 
     id: int
@@ -58,6 +67,18 @@ class PostDTO:
     deletable: bool
     discussable: bool
     transitions: list[StateDTO] = field(default_factory=list)
+    category: Optional[CategoryDTO] = None
+    audience: list[str] = field(default_factory=list)
+    published_at: Optional[datetime.datetime] = None
+    expires_at: Optional[datetime.datetime] = None
+    expired: bool = False
+    important: bool = False
+    scope_seq: Optional[int] = None
+    assignee_id: str = ""
+    assignee: Optional[AuthorCardDTO] = None
+    assignable: bool = False
+    updated_at: Optional[datetime.datetime] = None
+    statuses: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -71,3 +92,45 @@ class StateChangeDTO:
     actor: Optional[AuthorCardDTO]
     note: str
     created_at: datetime.datetime
+    axis: str = "state"
+
+
+@dataclass
+class AssignmentDTO:
+    """One (re)assignment of a post."""
+
+    id: int
+    assignee_id: str
+    assignee: Optional[AuthorCardDTO]
+    previous_assignee_id: str
+    actor_id: str
+    actor: Optional[AuthorCardDTO]
+    note: str
+    created_at: datetime.datetime
+
+
+@dataclass
+class LifecycleDTO:
+    """A kind's lifecycle as a client renders filters and badges."""
+
+    name: str
+    initial: str
+    states: list[StateDTO]
+
+
+@dataclass
+class KindDTO:
+    """A kind as THIS viewer may use it."""
+
+    name: str
+    title: str
+    categories: list[CategoryDTO]
+    category_required: bool
+    drafts: bool
+    premoderation: bool
+    audience: bool
+    discussion: bool
+    lifecycle: Optional[LifecycleDTO]
+    can_write: bool
+    can_publish: bool
+    can_assign: bool

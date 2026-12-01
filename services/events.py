@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 EVENT_POST_CREATED = "posts.post.created"
 EVENT_POST_DELETED = "posts.post.deleted"
 EVENT_STATE_CHANGED = "posts.post.state_changed"
+EVENT_STATUS_CHANGED = "posts.post.status_changed"
+EVENT_POST_PUBLISHED = "posts.post.published"
+EVENT_POST_ASSIGNED = "posts.post.assigned"
 
 
 def post_created_payload(post) -> dict:
@@ -25,6 +28,9 @@ def post_created_payload(post) -> dict:
         "kind": post.kind,
         "author_id": str(post.author_id),
         "state": post.state,
+        "status": post.status,
+        "category": post.category,
+        "scope_seq": post.scope_seq,
     }
 
 
@@ -48,6 +54,49 @@ def state_changed_payload(post, change) -> dict:
         "to_state": change.to_state,
         "actor_id": change.actor_id,
         "change_id": str(change.pk),
+        "assignee_id": post.assignee_id,
+    }
+
+
+def status_changed_payload(post, change) -> dict:
+    return {
+        "post_id": str(post.pk),
+        "scope_key": post.scope_key,
+        "kind": post.kind,
+        "author_id": str(post.author_id),
+        "from_status": change.from_state,
+        "to_status": change.to_state,
+        "actor_id": change.actor_id,
+        "change_id": str(change.pk),
+    }
+
+
+def published_payload(post, actor_id: str, *, first: bool) -> dict:
+    """``first``: the post's first publication (republishing is not)."""
+    return {
+        "post_id": str(post.pk),
+        "scope_key": post.scope_key,
+        "kind": post.kind,
+        "author_id": str(post.author_id),
+        "actor_id": str(actor_id),
+        "category": post.category,
+        "important": bool(post.important),
+        "audience": list(post.audience or []),
+        "published_at": post.published_at.isoformat() if post.published_at else "",
+        "first": bool(first),
+    }
+
+
+def assigned_payload(post, row) -> dict:
+    return {
+        "post_id": str(post.pk),
+        "scope_key": post.scope_key,
+        "kind": post.kind,
+        "author_id": str(post.author_id),
+        "assignee_id": row.assignee_id,
+        "previous_assignee_id": row.previous_assignee_id,
+        "actor_id": row.actor_id,
+        "assignment_id": str(row.pk),
     }
 
 
@@ -90,7 +139,57 @@ def notify_after_commit(notification_type: str, user_id: str, variables: dict) -
     transaction.on_commit(_send)
 
 
+def announce_important(post, kind, actor_id: str) -> None:
+    """After commit: the kind's ``notify_important`` to every recipient of an
+    important post's audience (``AUDIENCE_RECIPIENTS``), the actor excepted.
+
+    Called on the FIRST publication only, so a replay or a republish sends
+    nothing; ``dedup_key`` per (post, user) guards a redelivered request.
+    Best-effort: a failing recipients lookup or bus is logged, the post
+    stays published (delivery is the notifications module's).
+    """
+    from ..conf import posts_settings
+
+    if not (post.important and kind.notify_important and posts_settings.NOTIFY):
+        return
+
+    def _send():
+        from .audience import recipients
+
+        try:
+            user_ids = recipients(post.scope_key, list(post.audience or []), count_only=False)["user_ids"]
+        except Exception:
+            logger.warning("posts: recipients of important post %s unavailable", post.pk, exc_info=True)
+            return
+        from stapel_core.notifications.publish import request_notification
+
+        variables = {
+            "post_id": str(post.pk),
+            "title": post.title,
+            "category": post.category,
+            "post_url": post_url(post.pk),
+        }
+        sent = 0
+        for user_id in user_ids:
+            if user_id == str(actor_id):
+                continue
+            try:
+                request_notification(
+                    kind.notify_important, user_id=user_id, variables=variables,
+                    source_service="posts", dedup_key=f"posts.important.{post.pk}.{user_id}",
+                )
+                sent += 1
+            except Exception:
+                logger.warning("posts: important notice for %s to %s not sent", post.pk, user_id,
+                               exc_info=True)
+        logger.info("posts: important post %s announced to %d of %d", post.pk, sent, len(user_ids))
+
+    transaction.on_commit(_send)
+
+
 __all__ = [
-    "EVENT_POST_CREATED", "EVENT_POST_DELETED", "EVENT_STATE_CHANGED", "notify_after_commit",
-    "post_created_payload", "post_deleted_payload", "post_url", "state_changed_payload",
+    "EVENT_POST_ASSIGNED", "EVENT_POST_CREATED", "EVENT_POST_DELETED", "EVENT_POST_PUBLISHED",
+    "EVENT_STATE_CHANGED", "EVENT_STATUS_CHANGED", "announce_important", "assigned_payload",
+    "notify_after_commit", "post_created_payload", "post_deleted_payload", "post_url",
+    "published_payload", "state_changed_payload", "status_changed_payload",
 ]

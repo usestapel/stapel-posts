@@ -2,7 +2,8 @@
 
 Erasing an ``account`` hard-deletes the posts the person wrote (their
 history goes with them) and blanks their id on the history of posts other
-people wrote: a move stays, who made it does not.
+people wrote: a move stays, who made it does not. Assignments to or by
+them are blanked the same way.
 """
 from __future__ import annotations
 
@@ -27,6 +28,9 @@ class PostsGDPRProvider(GDPRProvider):
                     "images": list(post.images or []),
                     "status": post.status,
                     "state": post.state,
+                    "category": post.category,
+                    "audience": list(post.audience or []),
+                    "scope_seq": post.scope_seq,
                     "created_at": post.created_at.isoformat(),
                 }
                 for post in Post.objects.filter(author_id=user_id).order_by("id")
@@ -57,7 +61,7 @@ def erase_subject(subject_type, subject_key, workspace_id=None):
     """Hard-delete one account's posts; blank its id on other history. Idempotent."""
     from django.db import transaction
 
-    from .models import Post, PostStateChange
+    from .models import Post, PostAssignment, PostStateChange
 
     if subject_type != "account" or not subject_key:
         return None
@@ -65,4 +69,7 @@ def erase_subject(subject_type, subject_key, workspace_id=None):
     with transaction.atomic():
         posts, _ = Post.objects.filter(author_id=user_id).delete()
         blanked = PostStateChange.objects.filter(actor_id=user_id).update(actor_id="")
+        Post.objects.filter(assignee_id=user_id).update(assignee_id="")
+        for field in ("assignee_id", "previous_assignee_id", "actor_id"):
+            blanked += PostAssignment.objects.filter(**{field: user_id}).update(**{field: ""})
     return {"rows_deleted": posts, "moves_blanked": blanked}

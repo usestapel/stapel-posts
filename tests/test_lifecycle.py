@@ -44,7 +44,7 @@ def test_created_in_initial_state_with_history_and_due(appeals, user, client_for
     assert body["transitions"] == []
     post = Post.objects.get(pk=body["id"])
     assert post.due_at - post.created_at == datetime.timedelta(hours=72)
-    assert list(post.state_changes.values_list("from_state", "to_state")) == [("", "new")]
+    assert list(post.state_changes.filter(axis="state").values_list("from_state", "to_state")) == [("", "new")]
 
 
 def test_processor_moves_along_allowed_transitions(appeals, user, processor, client_for, captured_events):
@@ -63,7 +63,7 @@ def test_processor_moves_along_allowed_transitions(appeals, user, processor, cli
     r = client.post(f"{V1}/posts/{post_id}/transition/", {"to_state": "resolved"}, format="json")
     assert r.json()["state"]["terminal"] is True and r.json()["transitions"] == []
 
-    history = client_for(user).get(f"{V1}/posts/{post_id}/history/").json()
+    history = client_for(user).get(f"{V1}/posts/{post_id}/history/?axis=state").json()
     assert [(h["from_state"] and h["from_state"]["name"], h["to_state"]["name"]) for h in history] == [
         (None, "new"), ("new", "in_progress"), ("in_progress", "resolved"),
     ]
@@ -130,4 +130,4 @@ def test_history_rows_survive_as_written(appeals, user, processor, client_for):
     post_id = _file(client_for(user))["id"]
     client_for(processor).post(f"{V1}/posts/{post_id}/transition/", {"to_state": "in_progress"},
                                format="json")
-    assert PostStateChange.objects.filter(post_id=post_id).count() == 2
+    assert PostStateChange.objects.filter(post_id=post_id, axis="state").count() == 2

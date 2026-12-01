@@ -8,21 +8,31 @@
 
 - **Posts** (`Post`): in a `scope_key`, of a `kind`; optional `title` (≤ 200),
   `body` (≤ `MAX_BODY_LENGTH`), ordered `images` (opaque CDN refs, may be
-  empty), optional `cover` (one of the images), status
-  `published | blocked | deleted`.
-- **Kinds** (`kinds.py`): what a post IS, as data — who writes it, title
-  policy, who reads it, edit policy, discussion, lifecycle.
+  empty), optional `cover` (one of the images), `category` (the kind's
+  vocabulary), `audience` (opaque host keys, indexed in `PostAudience`;
+  empty = whole scope), `expires_at`, `important`, `scope_seq` (per scope and
+  kind, from `PostCounter`), `assignee_id`, `client_key`.
+- **Publication status** `draft | pending_moderation | published |
+  unpublished` (+ `blocked` by moderation, `deleted` soft), `published_at`
+  = first publication. Moves only through `services.publication` (table
+  `MOVES`), each a `PostStateChange` row with `axis="status"`.
+- **Kinds** (`kinds.py`): what a post IS, as data — who writes and publishes
+  it, drafts/premoderation, title and category policy, audience, who reads
+  it, edit policy, discussion, lifecycle, notification types.
 - **Lifecycles**: `state` moves only through `services.posts.transition`;
-  every move writes an append-only `PostStateChange` and emits
-  `posts.post.state_changed`. `overdue` is derived (`due_at` past, state not
-  terminal), never a state.
-- Reads and writes under `/posts/api/v1/`: `posts/` (list with `kind`,
-  `state`, `mine`, `overdue` filters; create), `posts/<id>/` (read, edit,
-  delete), `posts/<id>/transition/`, `posts/<id>/history/`,
+  every move writes an append-only `PostStateChange` (`axis="state"`) and
+  emits `posts.post.state_changed`. Per-transition actor (`capability:<name>`
+  or `author`) and note policy. `overdue` is derived (`due_at` past, state
+  neither terminal nor `stops_due`), never a state. Assignment with an
+  append-only `PostAssignment` history.
+- Reads and writes under `/posts/api/v1/`: `posts/` (list, create),
+  `posts/kinds/`, `posts/audience/`, `posts/<id>/` (read, edit, delete),
+  `posts/<id>/transition/`, `posts/<id>/publication/`,
+  `posts/<id>/assign/`, `posts/<id>/assignments/`, `posts/<id>/history/`,
   `posts/<id>/discussion/`.
 - Facts `posts.*`, Functions `posts.subject_cards`, `posts.moderation_content`,
-  the moderation takedown consumer (target type `posts_post`), GDPR owner
-  `posts`.
+  the moderation target registration and takedown consumer (target type
+  `posts_post`), GDPR owner `posts`.
 
 ## Extension points (fork-free)
 
@@ -31,7 +41,11 @@
 | Key | Default | What it customizes |
 |---|---|---|
 | `KINDS` | `{}` | MERGE over the built-in `post`; `None` removes; a policy is completed key by key from `post`. |
-| `LIFECYCLES` | `{}` | REPLACE. `{name: {initial, states, transitions, transition_capability, due_hours?}}`. |
+| `LIFECYCLES` | `{}` | REPLACE. `{name: {initial, states, transitions, transition_capability?, due_hours?, assign_capability?, assignee_capability?}}`. |
+| `AUDIENCE_RESOLVER` | `""` | comm Function `{scope_key, user_id}` → `{keys}`; one call per request, lists filter in SQL. `""`: nobody belongs to a key. |
+| `AUDIENCE_RECIPIENTS` | `""` | comm Function `{scope_key, keys, count_only}` → `{count, unknown_keys, user_ids?}`; validation, preview, important announcements. Required by `audience: True` kinds (E006). |
+| `DUE_HOURS_FUNCTION` | `""` | comm Function `{scope_key, kind, lifecycle, due_hours}` → `{due_hours}`; per-scope due time, failure falls back to the lifecycle's. |
+| `MODERATION_TARGET_TYPE` | `posts_post` | Registered with stapel-moderation when installed and undeclared; `""` registers nothing. |
 | `SCOPE_PROVIDER` | `stapel_posts.scope.DefaultScopeProvider` | REPLACE. Dotted path. |
 | `WRITE_REQUIRES_ACCOUNT` | `True` | Axis. Guest writes → `error.403.posts_write_requires_account`. |
 | `MAX_IMAGES` / `MAX_BODY_LENGTH` | `10` / `10000` | Bounds (E003). |
@@ -50,7 +64,51 @@
 | `read` | `scope` / `author` | `author`: the author plus holders of the transition or moderate capability. |
 | `author_edits` | `always` / `initial` / `never` | `initial`: only while in the lifecycle's initial state. |
 | `discussion` | bool | Whether `posts/<id>/discussion/` opens a room. |
-| `notify_state_change` | notification type or `""` | Sent to the author when someone else moves the post. |
+| `notify_state_change` | notification type or `""` | Sent to the author when someone else moves the post (state or status). |
+| `drafts` | bool | A writer may keep a draft (`status: draft` on create). |
+| `publish_capability` | `""` or a capability | Publishes, approves, returns, unpublishes anyone's post. `""`: a writer publishes their own. |
+| `premoderation` | bool | A writer without `publish_capability` submits to `pending_moderation` (needs a `publish_capability`, E001). |
+| `categories` / `category_required` | `{key: {label}}` or `[key]` / bool | Vocabulary `Post.category` is validated against; filter `category=`. |
+| `audience` | bool | Posts of this kind may carry audience keys. |
+| `notify_important` | notification type or `""` | Sent to `AUDIENCE_RECIPIENTS` on the FIRST publication of an important post (dedup key per post and user). |
+| `notify_assigned` | notification type or `""` | Sent to a new assignee. |
+
+### Publication moves (`services/publication.py`, `MOVES`)
+
+| From → to | Who |
+|---|---|
+| draft → pending_moderation | author (kind has `premoderation`) |
+| draft → published, published → unpublished, unpublished → published | `own`: the author if they may publish their own, or a publisher |
+| pending_moderation → published / unpublished (reject) | publisher |
+| pending_moderation → draft (return / withdraw) | author or publisher (needs `drafts`) |
+
+Leaving draft checks completeness (title, category, non-empty) and
+re-validates the audience. A move to the current status is a no-op.
+
+### A lifecycle rule
+
+`transitions: {from: [rule, ...]}`; a rule is `"to"` (actor
+`capability:<transition_capability>`), `["to", "author"]`, or
+`{"to", "actor", "note": "optional"|"required"}`. A state may be `terminal`
+or `stops_due` (waiting on the author: never overdue, ranked "paused").
+`transition` takes an optional `from_state`: a mismatch is 409
+`posts_state_conflict`; asking for the current state is a no-op.
+
+### Lists
+
+Default = the reader's feed: `status=published`, not expired. Filters
+`kind`, `status`, `state`, `state__in`, `terminal`, `category`, `mine`,
+`overdue`, `assignee` (`me` | `none` | id), `expired` (`false` | `true` |
+`any`), `q` (title/text, a number matches `scope_seq`). `ordering`:
+`newest` (id anchors) | `published` | `updated` | `important` |
+`attention` — 0 overdue, 1 waiting for pickup (initial state or nobody
+assigned), 2 other open, 3 paused (`stops_due`), 4 terminal; open rows by
+`due_at` ascending, terminal ones by `state_changed_at` descending.
+Non-`newest` orderings page by position (the anchor is a row count).
+Visibility per status: published by the read policy and the audience
+(author, publishers and moderators bypass the audience); draft / pending /
+unpublished by the author and publishers; blocked by the author and
+moderators.
 
 A lifecycle with an empty `transition_capability`, a terminal state with
 outgoing transitions or an unknown state is system check **E002**. Changing
@@ -60,7 +118,9 @@ migration — checks cannot see rows.
 ### The scope seam (`scope.py`)
 
 `resolve(request) -> scope_key`, `can_read(request, scope_key)`,
-`has_capability(request, scope_key, capability)`. False is "no"; raise
+`has_capability(request, scope_key, capability)`, and optionally
+`member_holds(scope_key, user_id, capability)` (is an assignee eligible?
+without it assignment answers 503 and W003 warns). False is "no"; raise
 `MandateUnavailable` (503) for "could not find out". Answers are remembered
 per request (`services.access`). The shipped provider is single-scope
 (`""`) and grants capabilities to whoever holds a mandate: E005 when
@@ -79,31 +139,43 @@ Unreachable or failing → 503 `posts_discussion_unavailable` (W001 at boot).
 ### Moderation
 
 Target type **`posts_post`** (`post` is stapel-feed's), content function
-`posts.moderation_content`; the host registers the target with
-stapel-moderation. `moderation.completed`: `rejected` → `blocked`,
-`approved` on a blocked row → `published`.
+`posts.moderation_content` (carries `scope_key` for per-scope queues).
+`moderation.py` registers it at `ready()` when stapel-moderation is
+installed and the host has not declared it (the host's declaration wins;
+`MODERATION_TARGET_TYPE=""` turns it off). `moderation.completed`:
+`rejected` → `blocked`, `approved` on a blocked row → `published`, each a
+status history row. A kind's `premoderation` is the kind's publishers
+deciding, not this queue.
 
 ### Presenters (`presenters.py`)
 
 `STAPEL_SWAP["STAPEL_POSTS_POST_PRESENTER"]`,
-`["STAPEL_POSTS_STATE_CHANGE_PRESENTER"]`. A page is presented with one cards
+`["STAPEL_POSTS_STATE_CHANGE_PRESENTER"]`, `["STAPEL_POSTS_ASSIGNMENT_PRESENTER"]`,
+`["STAPEL_POSTS_KIND_PRESENTER"]`. A page is presented with one cards
 call and one media call. A post carries `editable`, `deletable`,
-`discussable` and `transitions` (the states THIS viewer may move it to).
+`discussable`, `assignable`, `transitions` (the states THIS viewer may move
+it to) and `statuses` (the publication statuses they may move it to).
 
 ## Comm surface
 
 | Kind | Name | Payload | Schema |
 |---|---|---|---|
-| Action (emits) | `posts.post.created` | `{post_id, scope_key, kind, author_id, state}` | `schemas/emits/` |
+| Action (emits) | `posts.post.created` | `{post_id, scope_key, kind, author_id, state, status, category, scope_seq}` | `schemas/emits/` |
 | Action (emits) | `posts.post.deleted` | `{post_id, scope_key, kind, author_id, actor_id}` | `schemas/emits/` |
-| Action (emits) | `posts.post.state_changed` | `{post_id, scope_key, kind, author_id, from_state, to_state, actor_id, change_id}` | `schemas/emits/` |
+| Action (emits) | `posts.post.state_changed` | `{post_id, scope_key, kind, author_id, from_state, to_state, actor_id, change_id, assignee_id}` | `schemas/emits/` |
+| Action (emits) | `posts.post.status_changed` | `{post_id, scope_key, kind, author_id, from_status, to_status, actor_id, change_id}` | `schemas/emits/` |
+| Action (emits) | `posts.post.published` | `{post_id, scope_key, kind, author_id, actor_id, category, important, audience, published_at, first}` | `schemas/emits/` |
+| Action (emits) | `posts.post.assigned` | `{post_id, scope_key, kind, author_id, assignee_id, previous_assignee_id, actor_id, assignment_id}` | `schemas/emits/` |
 | Action (consumes) | `user.merged` | posts and history moves follow the account | `schemas/consumes/` |
 | Action (consumes) | `moderation.completed` | target type `posts_post` | `schemas/consumes/` |
 | Action (consumes) | `user.deleted`, `gdpr.erasure.requested` | via `register_gdpr_owner("posts", ["account"], …)` | core |
 | Function (provides) | `posts.subject_cards` | `{keys}` → `{cards: {key: {id, gone, kind, title, body_preview, cover, author_id, state}}}` | `schemas/functions/` |
 | Function (provides) | `posts.moderation_content` | `{post_id}` / `{target_key}` → `{author_id, title, text, media, kind, scope_key, created_at, url}` | `schemas/functions/` |
 | Function (calls) | `chat.open_subject_room`, `profiles.public_cards`, `cdn.describe_many` | settings above | owners' schemas |
-| Notification | `posts.state_changed` (per kind) | `post_id, title, from_state, to_state, to_label, note, post_url` | notifications registry |
+| Function (calls) | `AUDIENCE_RESOLVER`, `AUDIENCE_RECIPIENTS`, `DUE_HOURS_FUNCTION` | host Functions named in settings | — |
+| Notification | `notify_state_change` (per kind) | `post_id, title, from_state, to_state, to_label, note, post_url` | notifications registry |
+| Notification | `notify_important` (per kind) | `post_id, title, category, post_url` | notifications registry |
+| Notification | `notify_assigned` (per kind) | `post_id, title, scope_seq, note, post_url` | notifications registry |
 
 ## Contract emission
 
@@ -115,9 +187,15 @@ translations: `STAPEL_REGEN_ERROR_I18N=1 pytest tests/test_error_i18n.py::test_r
 ## Anti-patterns
 
 - **Never import a sibling module** (`stapel_chat`, `stapel_profiles`,
-  `stapel_cdn`, `stapel_moderation`); `tests/test_architecture.py` greps the package.
+  `stapel_cdn`, `stapel_moderation`); `tests/test_architecture.py` greps the
+  package. The one exception is `moderation.py`'s function-level import of
+  the moderation registry after `find_spec`.
+- **Never set `status` directly**; go through `services.publication`.
+- **Never call the audience resolver per row**; filter through
+  `PostAudience` with the one per-request answer.
 - **Never store a conversation id on a post** — ask the room Function again.
 - **Never set `state` directly**; go through `transition`, which writes the
   history row and the event in one transaction.
-- **Never edit or delete a `PostStateChange`**; erasure blanks the actor only.
+- **Never edit or delete a `PostStateChange` or `PostAssignment`**; erasure
+  blanks the person's id only.
 - **Never put a body on the bus**; events carry identity and state only.

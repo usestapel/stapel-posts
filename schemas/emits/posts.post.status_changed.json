@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.post.status_changed",
+  "description": "A post's publication status moved (draft, pending_moderation, published, unpublished, blocked); one event per status history row.",
+  "type": "object",
+  "required": [
+    "post_id",
+    "scope_key",
+    "kind",
+    "author_id",
+    "from_status",
+    "to_status",
+    "actor_id",
+    "change_id"
+  ],
+  "properties": {
+    "post_id": {
+      "type": "string"
+    },
+    "scope_key": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "author_id": {
+      "type": "string"
+    },
+    "from_status": {
+      "type": "string"
+    },
+    "to_status": {
+      "type": "string"
+    },
+    "actor_id": {
+      "type": "string"
+    },
+    "change_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

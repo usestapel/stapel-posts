@@ -20,6 +20,18 @@ ERR_404_POST_NOT_FOUND = "error.404.posts_post_not_found"
 ERR_409_TRANSITION_NOT_ALLOWED = "error.409.posts_transition_not_allowed"
 ERR_409_NOT_EDITABLE = "error.409.posts_not_editable"
 ERR_503_DISCUSSION_UNAVAILABLE = "error.503.posts_discussion_unavailable"
+ERR_400_CATEGORY_REQUIRED = "error.400.posts_category_required"
+ERR_400_CATEGORY_UNKNOWN = "error.400.posts_category_unknown"
+ERR_400_AUDIENCE_NOT_ALLOWED = "error.400.posts_audience_not_allowed"
+ERR_400_AUDIENCE_INVALID = "error.400.posts_audience_invalid"
+ERR_400_EXPIRES_IN_PAST = "error.400.posts_expires_in_past"
+ERR_400_STATUS_NOT_ALLOWED = "error.400.posts_status_not_allowed"
+ERR_400_NOTE_REQUIRED = "error.400.posts_note_required"
+ERR_400_ASSIGNEE_INVALID = "error.400.posts_assignee_invalid"
+ERR_409_STATUS_MOVE_NOT_ALLOWED = "error.409.posts_status_move_not_allowed"
+ERR_409_STATE_CONFLICT = "error.409.posts_state_conflict"
+ERR_503_AUDIENCE_UNAVAILABLE = "error.503.posts_audience_unavailable"
+ERR_503_ASSIGNEE_UNVERIFIABLE = "error.503.posts_assignee_unverifiable"
 
 STAPEL_POSTS_ERRORS = {
     ERR_400_IMAGE_REF_INVALID: "This image is not a valid upload reference",
@@ -37,12 +49,27 @@ STAPEL_POSTS_ERRORS = {
     ERR_409_TRANSITION_NOT_ALLOWED: "The status cannot change from {from_state} to {to_state}",
     ERR_409_NOT_EDITABLE: "This post can no longer be edited",
     ERR_503_DISCUSSION_UNAVAILABLE: "Discussion is temporarily unavailable; try again shortly",
+    ERR_400_CATEGORY_REQUIRED: "Choose a category",
+    ERR_400_CATEGORY_UNKNOWN: "Unknown category {category}",
+    ERR_400_AUDIENCE_NOT_ALLOWED: "This kind of post cannot be addressed to a group",
+    ERR_400_AUDIENCE_INVALID: "Unknown recipients: {keys}",
+    ERR_400_EXPIRES_IN_PAST: "The relevance date must be in the future",
+    ERR_400_STATUS_NOT_ALLOWED: "A post of this kind cannot be saved as {status}",
+    ERR_400_NOTE_REQUIRED: "Give a reason for this change",
+    ERR_400_ASSIGNEE_INVALID: "This person cannot be assigned here",
+    ERR_409_STATUS_MOVE_NOT_ALLOWED: "The publication cannot change from {from_status} to {to_status}",
+    ERR_409_STATE_CONFLICT: "The status has changed meanwhile; it is now {state}",
+    ERR_503_AUDIENCE_UNAVAILABLE: "Recipients cannot be checked right now; try again shortly",
+    ERR_503_ASSIGNEE_UNVERIFIABLE: "The assignee cannot be checked right now; try again shortly",
 }
 
 #: Explicit remediation where the status heuristic would mislead.
 STAPEL_POSTS_REMEDIATION = {
     ERR_403_WRITE_REQUIRES_ACCOUNT: "reauthenticate",
     ERR_503_DISCUSSION_UNAVAILABLE: "wait_and_retry",
+    ERR_503_AUDIENCE_UNAVAILABLE: "wait_and_retry",
+    ERR_503_ASSIGNEE_UNVERIFIABLE: "wait_and_retry",
+    ERR_409_STATE_CONFLICT: "retry",
 }
 
 register_service_errors(STAPEL_POSTS_ERRORS, remediation=STAPEL_POSTS_REMEDIATION)

@@ -154,6 +154,32 @@
     "owner": "stapel_core"
   },
   {
+    "code": "error.400.posts_assignee_invalid",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "This person cannot be assigned here",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_audience_invalid",
+    "status": 400,
+    "params": [
+      "keys"
+    ],
+    "remediation": "fix_input",
+    "en": "Unknown recipients: {keys}",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_audience_not_allowed",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "This kind of post cannot be addressed to a group",
+    "owner": "stapel_posts"
+  },
+  {
     "code": "error.400.posts_body_too_long",
     "status": 400,
     "params": [
@@ -161,6 +187,24 @@
     ],
     "remediation": "fix_input",
     "en": "The text is longer than {max} characters",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_category_required",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "Choose a category",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_category_unknown",
+    "status": 400,
+    "params": [
+      "category"
+    ],
+    "remediation": "fix_input",
+    "en": "Unknown category {category}",
     "owner": "stapel_posts"
   },
   {
@@ -180,6 +224,14 @@
     "owner": "stapel_posts"
   },
   {
+    "code": "error.400.posts_expires_in_past",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "The relevance date must be in the future",
+    "owner": "stapel_posts"
+  },
+  {
     "code": "error.400.posts_image_ref_invalid",
     "status": 400,
     "params": [],
@@ -193,6 +245,24 @@
     "params": [],
     "remediation": "fix_input",
     "en": "This kind of post has no status to change",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_note_required",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "Give a reason for this change",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_status_not_allowed",
+    "status": 400,
+    "params": [
+      "status"
+    ],
+    "remediation": "fix_input",
+    "en": "A post of this kind cannot be saved as {status}",
     "owner": "stapel_posts"
   },
   {
@@ -405,6 +475,27 @@
     "owner": "stapel_posts"
   },
   {
+    "code": "error.409.posts_state_conflict",
+    "status": 409,
+    "params": [
+      "state"
+    ],
+    "remediation": "retry",
+    "en": "The status has changed meanwhile; it is now {state}",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.409.posts_status_move_not_allowed",
+    "status": 409,
+    "params": [
+      "from_status",
+      "to_status"
+    ],
+    "remediation": "fix_input",
+    "en": "The publication cannot change from {from_status} to {to_status}",
+    "owner": "stapel_posts"
+  },
+  {
     "code": "error.409.posts_transition_not_allowed",
     "status": 409,
     "params": [
@@ -503,6 +594,22 @@
     "remediation": "retry",
     "en": "Cannot verify workspace mandate right now",
     "owner": "stapel_core"
+  },
+  {
+    "code": "error.503.posts_assignee_unverifiable",
+    "status": 503,
+    "params": [],
+    "remediation": "wait_and_retry",
+    "en": "The assignee cannot be checked right now; try again shortly",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.503.posts_audience_unavailable",
+    "status": 503,
+    "params": [],
+    "remediation": "wait_and_retry",
+    "en": "Recipients cannot be checked right now; try again shortly",
+    "owner": "stapel_posts"
   },
   {
     "code": "error.503.posts_discussion_unavailable",

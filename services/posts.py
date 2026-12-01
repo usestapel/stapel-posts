@@ -2,39 +2,52 @@
 
 Every entry point takes the request: the scope provider answers per
 request, and its answers are remembered on it (``services.access``).
+Publication moves live in ``services.publication``, assignment in
+``services.assignment``.
 """
 from __future__ import annotations
 
 import datetime
+import logging
 import re
 
-from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import Case, F, IntegerField, Q, QuerySet, Value, When
 from django.utils import timezone
 from stapel_core.comm import mutate_and_emit
 
 from ..errors import (
     ERR_400_BODY_TOO_LONG,
+    ERR_400_CATEGORY_REQUIRED,
+    ERR_400_CATEGORY_UNKNOWN,
     ERR_400_COVER_NOT_AN_IMAGE,
     ERR_400_EMPTY_POST,
+    ERR_400_EXPIRES_IN_PAST,
     ERR_400_IMAGE_REF_INVALID,
     ERR_400_NO_LIFECYCLE,
+    ERR_400_NOTE_REQUIRED,
+    ERR_400_STATUS_NOT_ALLOWED,
     ERR_400_TITLE_NOT_ALLOWED,
     ERR_400_TITLE_REQUIRED,
     ERR_400_TOO_MANY_IMAGES,
     ERR_400_UNKNOWN_KIND,
     ERR_409_NOT_EDITABLE,
+    ERR_409_STATE_CONFLICT,
     ERR_409_TRANSITION_NOT_ALLOWED,
 )
 from ..kinds import Kind, UnknownKind, get_kind, kind_names
-from ..models import IMAGE_REF_MAX_LENGTH, ContentStatus, Post, PostStateChange
-from . import PostsError, events
+from ..models import IMAGE_REF_MAX_LENGTH, ContentStatus, HistoryAxis, Post, PostCounter, PostStateChange
+from . import PostsError, audience, events
 from .access import (
+    STAGED_STATUSES,
+    bypasses_audience,
     can_read_scope,
     can_see,
     forbidden,
+    is_publisher,
+    may_follow,
     may_moderate,
-    may_transition,
+    may_publish_own,
     may_write,
     not_found,
     require_writer,
@@ -42,8 +55,18 @@ from .access import (
     viewer_id,
 )
 
+logger = logging.getLogger(__name__)
+
 #: An opaque CDN ref: ``<kind>/<hash>``.
 IMAGE_REF = re.compile(r"^[a-z][a-z0-9_-]{0,31}/[A-Za-z0-9][A-Za-z0-9_.-]{0,200}$")
+#: List orderings. ``newest`` pages by id anchor; the others by position.
+ORDERINGS = ("newest", "published", "updated", "important", "attention")
+EXPIRED_FILTERS = ("false", "true", "any")
+#: Statuses a post may be created in.
+CREATE_STATUSES = (ContentStatus.DRAFT, ContentStatus.PENDING_MODERATION, ContentStatus.PUBLISHED)
+#: Statuses whose content may still be edited.
+EDITABLE_STATUSES = (ContentStatus.DRAFT, ContentStatus.PENDING_MODERATION, ContentStatus.PUBLISHED,
+                     ContentStatus.UNPUBLISHED)
 
 
 def kind_or_400(name: str) -> Kind:
@@ -56,13 +79,35 @@ def kind_or_400(name: str) -> Kind:
 # ── Reads ─────────────────────────────────────────────────────────────────
 
 
-def listing(request, *, kinds=None, state: str = "", mine: bool = False,
-            overdue: bool | None = None) -> QuerySet:
-    """Published posts of the caller's scope they may read, newest first.
+def _visible_q(request, scope_key: str, kind: Kind, viewer: str | None) -> Q:
+    """Rows of ``kind`` the caller may see, every status but deleted."""
+    own = Q(author_id=viewer) if viewer is not None else Q(pk__in=[])
+    published = Q(status=ContentStatus.PUBLISHED)
+    if not sees_all_of_kind(request, scope_key, kind):
+        published &= own
+    elif not bypasses_audience(request, scope_key, kind):
+        keys = audience.member_keys(request, scope_key) if kind.audience else []
+        published &= own | audience.visible_q(keys)
+    staged = Q(status__in=STAGED_STATUSES)
+    if not is_publisher(request, scope_key, kind):
+        staged &= own
+    blocked = Q(status=ContentStatus.BLOCKED)
+    if not may_moderate(request, scope_key, kind):
+        blocked &= own
+    return Q(kind=kind.name) & (published | staged | blocked)
 
-    A ``read: author`` kind contributes only the caller's own posts unless
-    they process or moderate that kind. Rows of a kind no longer registered
-    are not listed.
+
+def listing(request, *, kinds=None, state: str = "", states=None, mine: bool = False,
+            overdue: bool | None = None, statuses=None, categories=None,
+            terminal: bool | None = None, expired: str = "false", assignee: str = "",
+            q: str = "", ordering: str = "newest") -> QuerySet:
+    """Posts of the caller's scope they may see, in ``ordering``.
+
+    Defaults are the reader's feed: published, not expired. A ``read:
+    author`` kind contributes only the caller's own posts unless they
+    process, publish or moderate that kind; an addressed post only reaches
+    the audience it names (one resolver call per request, filtered in SQL).
+    Rows of a kind no longer registered are not listed.
     """
     scope_key = _resolve_scope(request)
     if not can_read_scope(request, scope_key):
@@ -71,42 +116,122 @@ def listing(request, *, kinds=None, state: str = "", mine: bool = False,
     names = [k for k in (kinds or kind_names()) if k in kind_names()]
     visible = Q(pk__in=[])
     for name in names:
-        kind = get_kind(name)
-        if sees_all_of_kind(request, scope_key, kind):
-            visible |= Q(kind=name)
-        elif viewer is not None:
-            visible |= Q(kind=name, author_id=viewer)
-    qs = Post.objects.filter(scope_key=scope_key, status=ContentStatus.PUBLISHED).filter(visible)
-    if state:
-        qs = qs.filter(state=state)
+        visible |= _visible_q(request, scope_key, get_kind(name), viewer)
+    statuses = [s for s in (statuses or [ContentStatus.PUBLISHED]) if s != ContentStatus.DELETED]
+    qs = Post.objects.filter(scope_key=scope_key, status__in=statuses).filter(visible)
+    wanted_states = [s for s in ([state] if state else []) + list(states or []) if s]
+    if wanted_states:
+        qs = qs.filter(state__in=wanted_states)
+    if categories:
+        qs = qs.filter(category__in=list(categories))
     if mine:
         qs = qs.filter(author_id=viewer or "")
     if overdue is not None:
         qs = _filter_overdue(qs, overdue)
-    return qs
+    if terminal is not None:
+        qs = qs.filter(_pairs_q(_terminal_pairs())) if terminal else qs.exclude(_pairs_q(_terminal_pairs()))
+    now = timezone.now()
+    lapsed = Q(expires_at__isnull=False, expires_at__lte=now)
+    if expired == "true":
+        qs = qs.filter(lapsed)
+    elif expired != "any":
+        qs = qs.exclude(lapsed)
+    if assignee:
+        qs = qs.filter(assignee_id={"me": viewer or "-", "none": ""}.get(assignee, assignee))
+    if q:
+        qs = qs.filter(_search_q(q))
+    return _order(qs, ordering, now)
 
 
-def _terminal_pairs() -> list[tuple[str, str]]:
+def _search_q(text: str) -> Q:
+    text = text.strip()
+    number = text.lstrip("#№").strip()
+    found = Q(title__icontains=text) | Q(body__icontains=text)
+    if number.isdigit():
+        found |= Q(scope_seq=int(number))
+    return found
+
+
+def _pairs_q(pairs) -> Q:
+    out = Q(pk__in=[])
+    for kind, state in pairs:
+        out |= Q(kind=kind, state=state)
+    return out
+
+
+def _lifecycle_pairs(predicate) -> list[tuple[str, str]]:
     pairs = []
     for name in kind_names():
         lc = get_kind(name).lifecycle
         if lc:
-            pairs += [(name, s) for s in lc.states if lc.is_terminal(s)]
+            pairs += [(name, s) for s in lc.states if predicate(lc, s)]
     return pairs
 
 
+def _terminal_pairs() -> list[tuple[str, str]]:
+    return _lifecycle_pairs(lambda lc, s: lc.is_terminal(s))
+
+
+def _stopped_pairs() -> list[tuple[str, str]]:
+    return _lifecycle_pairs(lambda lc, s: lc.stops_due(s))
+
+
+def _initial_pairs() -> list[tuple[str, str]]:
+    return _lifecycle_pairs(lambda lc, s: s == lc.initial)
+
+
 def _filter_overdue(qs: QuerySet, overdue: bool) -> QuerySet:
-    terminal = Q(pk__in=[])
-    for kind, state in _terminal_pairs():
-        terminal |= Q(kind=kind, state=state)
-    late = Q(due_at__lt=timezone.now()) & ~terminal
+    late = Q(due_at__lt=timezone.now()) & ~_pairs_q(_stopped_pairs())
     return qs.filter(late) if overdue else qs.exclude(late)
 
 
+#: "Needs attention first" ranks (see ``attention_rank``).
+RANK_OVERDUE, RANK_WAITING, RANK_OPEN, RANK_PAUSED, RANK_CLOSED = range(5)
+
+
+def attention_rank(now: datetime.datetime) -> Case:
+    """0 overdue (due passed, clock running) · 1 waiting for pickup (initial
+    state or nobody assigned) · 2 other open · 3 paused (a ``stops_due``
+    state: waiting on the author) · 4 terminal."""
+    terminal = _pairs_q(_terminal_pairs())
+    paused = _pairs_q(_stopped_pairs()) & ~terminal
+    return Case(
+        When(terminal, then=Value(RANK_CLOSED)),
+        When(paused, then=Value(RANK_PAUSED)),
+        When(Q(due_at__lt=now), then=Value(RANK_OVERDUE)),
+        When(_pairs_q(_initial_pairs()) | Q(assignee_id=""), then=Value(RANK_WAITING)),
+        default=Value(RANK_OPEN),
+        output_field=IntegerField(),
+    )
+
+
+def _order(qs: QuerySet, ordering: str, now) -> QuerySet:
+    if ordering == "published":
+        return qs.order_by(F("published_at").desc(nulls_last=True), "-id")
+    if ordering == "updated":
+        return qs.order_by("-updated_at", "-id")
+    if ordering == "important":
+        return qs.order_by("-important", F("published_at").desc(nulls_last=True), "-id")
+    if ordering == "attention":
+        closed = Q(attention_rank=RANK_CLOSED)
+        return qs.annotate(attention_rank=attention_rank(now)).annotate(
+            _open_due=Case(When(closed, then=None), default=F("due_at")),
+            _closed_at=Case(When(closed, then=F("state_changed_at")), default=None),
+        ).order_by(
+            "attention_rank", F("_open_due").asc(nulls_last=True),
+            F("_closed_at").desc(nulls_last=True), "id",
+        )
+    return qs
+
+
 def is_overdue(post, kind: Kind, now: datetime.datetime | None = None) -> bool:
-    if post.due_at is None or kind.lifecycle is None or kind.lifecycle.is_terminal(post.state):
+    if post.due_at is None or kind.lifecycle is None or kind.lifecycle.stops_due(post.state):
         return False
     return post.due_at < (now or timezone.now())
+
+
+def is_expired(post, now: datetime.datetime | None = None) -> bool:
+    return post.expires_at is not None and post.expires_at <= (now or timezone.now())
 
 
 def get_visible(request, post_id) -> tuple[Post, Kind]:
@@ -122,9 +247,12 @@ def get_visible(request, post_id) -> tuple[Post, Kind]:
     return post, kind
 
 
-def history(request, post_id) -> QuerySet:
+def history(request, post_id, *, axis: str = "") -> QuerySet:
     post, _ = get_visible(request, post_id)
-    return PostStateChange.objects.filter(post=post).order_by("id")
+    rows = PostStateChange.objects.filter(post=post)
+    if axis:
+        rows = rows.filter(axis=axis)
+    return rows.order_by("id")
 
 
 def _resolve_scope(request) -> str:
@@ -149,55 +277,181 @@ def clean_images(refs) -> list[str]:
     return list(dict.fromkeys(refs))
 
 
-def _check_content(kind: Kind, title: str, body: str, images: list[str], cover: str) -> None:
+def check_content(kind: Kind, title: str, body: str, images: list[str], cover: str,
+                  category: str, *, complete: bool) -> None:
+    """Shape rules always; completeness (title, category, non-empty) only
+    for a post that leaves draft."""
     from ..conf import posts_settings
 
     limit = int(posts_settings.MAX_BODY_LENGTH)
     if len(body) > limit:
         raise PostsError(400, ERR_400_BODY_TOO_LONG, {"max": limit})
-    if kind.title == "required" and not title:
-        raise PostsError(400, ERR_400_TITLE_REQUIRED)
     if kind.title == "none" and title:
         raise PostsError(400, ERR_400_TITLE_NOT_ALLOWED)
-    if not (title or body or images):
-        raise PostsError(400, ERR_400_EMPTY_POST)
     if cover and cover not in images:
         raise PostsError(400, ERR_400_COVER_NOT_AN_IMAGE)
+    if category and category not in kind.categories:
+        raise PostsError(400, ERR_400_CATEGORY_UNKNOWN, {"category": category[:64]})
+    if not complete:
+        return
+    if kind.title == "required" and not title:
+        raise PostsError(400, ERR_400_TITLE_REQUIRED)
+    if kind.category_required and kind.categories and not category:
+        raise PostsError(400, ERR_400_CATEGORY_REQUIRED)
+    if not (title or body or images):
+        raise PostsError(400, ERR_400_EMPTY_POST)
+
+
+def check_post_complete(post, kind: Kind) -> None:
+    check_content(kind, post.title, post.body, list(post.images or []), post.cover, post.category,
+                  complete=True)
+
+
+def _check_expiry(expires_at) -> None:
+    if expires_at is not None and expires_at <= timezone.now():
+        raise PostsError(400, ERR_400_EXPIRES_IN_PAST)
+
+
+# ── Numbering ─────────────────────────────────────────────────────────────
+
+
+def next_scope_seq(scope_key: str, kind: str) -> int:
+    """The next number in (scope, kind). Call inside the creating transaction.
+
+    The counter row is incremented in place: the UPDATE holds the row lock
+    until the transaction ends, so concurrent creators queue on it and never
+    read the same value. A rolled-back create rolls the counter back too; a
+    deleted post leaves its number unused for good (gaps, never reuse). The
+    first post of a pair races on the counter's unique key and the loser
+    increments the winner's row.
+    """
+    rows = PostCounter.objects.filter(scope_key=scope_key, kind=kind)
+    if not rows.update(value=F("value") + 1):
+        try:
+            with transaction.atomic():
+                PostCounter.objects.create(scope_key=scope_key, kind=kind, value=1)
+            return 1
+        except IntegrityError:
+            rows.update(value=F("value") + 1)
+    return rows.values_list("value", flat=True).get()
+
+
+def due_hours_for(scope_key: str, kind: Kind) -> float | None:
+    """The lifecycle's ``due_hours``, overridden per scope by ``DUE_HOURS_FUNCTION``.
+
+    An unreachable or failing override falls back to the lifecycle default
+    (logged): a due time is a reminder, not a reason to refuse the post.
+    """
+    from stapel_core.comm import call, function_unreachable_reason
+
+    from ..conf import posts_settings
+
+    lc = kind.lifecycle
+    default = lc.due_hours if lc else None
+    name = str(posts_settings.DUE_HOURS_FUNCTION or "")
+    if not lc or not name:
+        return default
+    if function_unreachable_reason(name):
+        logger.warning("posts: %s unreachable; due_hours falls back to %s", name, default)
+        return default
+    try:
+        reply = call(name, {"scope_key": scope_key, "kind": kind.name, "lifecycle": lc.name,
+                            "due_hours": default})
+    except Exception:  # noqa: BLE001
+        logger.warning("posts: %s failed; due_hours falls back to %s", name, default, exc_info=True)
+        return default
+    value = reply.get("due_hours") if isinstance(reply, dict) else None
+    if value is None:
+        return None if isinstance(reply, dict) and "due_hours" in reply else default
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else None
 
 
 # ── Writes ────────────────────────────────────────────────────────────────
 
 
+def _replay(author: str, kind: str, client_key: str) -> Post | None:
+    if not client_key:
+        return None
+    post = Post.objects.filter(author_id=author, kind=kind, client_key=client_key).first()
+    if post is not None and post.status == ContentStatus.DELETED:
+        raise not_found()
+    return post
+
+
 def create_post(request, *, kind: str, title: str = "", body: str = "", images=None,
-                cover: str = "") -> Post:
+                cover: str = "", category: str = "", audience_keys=None, expires_at=None,
+                important: bool = False, client_key: str = "",
+                status: str = ContentStatus.PUBLISHED) -> tuple[Post, bool]:
+    """Create a post; ``(post, created)``. A replayed ``client_key`` returns
+    the post it created first, unchanged, and emits nothing."""
     author = require_writer(request)
     policy = kind_or_400(kind)
     scope_key = _resolve_scope(request)
     if not may_write(request, scope_key, policy):
         raise forbidden()
+    client_key = (client_key or "").strip()
+    existing = _replay(author, policy.name, client_key)
+    if existing is not None:
+        return existing, False
+    status = str(status or ContentStatus.PUBLISHED)
+    if status not in CREATE_STATUSES:
+        raise PostsError(400, ERR_400_STATUS_NOT_ALLOWED, {"status": status[:32]})
+    if status == ContentStatus.DRAFT and not policy.drafts:
+        raise PostsError(400, ERR_400_STATUS_NOT_ALLOWED, {"status": status})
+    if status == ContentStatus.PENDING_MODERATION and not policy.premoderation:
+        raise PostsError(400, ERR_400_STATUS_NOT_ALLOWED, {"status": status})
+    if status == ContentStatus.PUBLISHED and not may_publish_own(request, scope_key, policy):
+        raise forbidden()
     title, body = (title or "").strip(), body or ""
     refs = clean_images(images)
-    cover = (cover or "").strip()
-    _check_content(policy, title, body, refs, cover)
+    cover, category = (cover or "").strip(), (category or "").strip()
+    check_content(policy, title, body, refs, cover, category, complete=status != ContentStatus.DRAFT)
+    _check_expiry(expires_at)
+    keys = audience.validate(policy, scope_key, audience_keys)
     lc = policy.lifecycle
-    with mutate_and_emit() as emit:
-        post = Post.objects.create(
-            scope_key=scope_key, kind=policy.name, author_id=author, title=title, body=body,
-            images=refs, cover=cover, state=lc.initial if lc else "",
-        )
-        if lc:
-            PostStateChange.objects.create(post=post, from_state="", to_state=lc.initial, actor_id=author)
-            post.state_changed_at = post.created_at
-            if lc.due_hours:
-                post.due_at = post.created_at + datetime.timedelta(hours=lc.due_hours)
-            post.save(update_fields=["state_changed_at", "due_at"])
-        emit(events.EVENT_POST_CREATED, events.post_created_payload(post), key=str(post.pk))
-    return post
+    due_hours = due_hours_for(scope_key, policy) if lc else None
+    try:
+        with mutate_and_emit() as emit:
+            post = Post.objects.create(
+                scope_key=scope_key, kind=policy.name, author_id=author, title=title, body=body,
+                images=refs, cover=cover, state=lc.initial if lc else "", status=status,
+                category=category, audience=keys, expires_at=expires_at, important=bool(important),
+                client_key=client_key, scope_seq=next_scope_seq(scope_key, policy.name),
+            )
+            audience.write_index(post, keys)
+            PostStateChange.objects.create(post=post, axis=HistoryAxis.STATUS, from_state="",
+                                           to_state=status, actor_id=author)
+            if lc:
+                PostStateChange.objects.create(post=post, from_state="", to_state=lc.initial, actor_id=author)
+                post.state_changed_at = post.created_at
+                if due_hours:
+                    post.due_at = post.created_at + datetime.timedelta(hours=due_hours)
+            if status == ContentStatus.PUBLISHED:
+                post.published_at = post.created_at
+            post.save(update_fields=["state_changed_at", "due_at", "published_at"])
+            emit(events.EVENT_POST_CREATED, events.post_created_payload(post), key=str(post.pk))
+            if status == ContentStatus.PUBLISHED:
+                emit(events.EVENT_POST_PUBLISHED, events.published_payload(post, author, first=True),
+                     key=str(post.pk))
+    except IntegrityError:
+        existing = _replay(author, policy.name, client_key)
+        if existing is None:
+            raise
+        return existing, False
+    if status == ContentStatus.PUBLISHED:
+        events.announce_important(post, policy, author)
+    return post, True
 
 
 def author_may_edit(post, kind: Kind) -> bool:
-    if post.status != ContentStatus.PUBLISHED or kind.author_edits == "never":
+    if post.status not in EDITABLE_STATUSES or kind.author_edits == "never":
         return False
+    if post.status != ContentStatus.PUBLISHED:
+        return True
     if kind.author_edits == "initial":
         return kind.lifecycle is None or post.state == kind.lifecycle.initial
     return True
@@ -216,25 +470,50 @@ def _locked(request, post_id) -> tuple[Post, Kind]:
     return post, kind
 
 
-def update_post(request, post_id, *, title=None, body=None, images=None, cover=None) -> Post:
+_UNSET = object()
+
+
+def update_post(request, post_id, *, title=None, body=None, images=None, cover=None, category=None,
+                audience_keys=None, expires_at=_UNSET, important=None) -> Post:
+    """Edit content and addressing. Published edits keep ``published_at``
+    and announce nothing (no second notification)."""
     actor = require_writer(request)
     with transaction.atomic():
         post, kind = _locked(request, post_id)
         is_author = actor == str(post.author_id)
-        if not (is_author or may_moderate(request, post.scope_key, kind)):
+        editor = may_moderate(request, post.scope_key, kind) or is_publisher(request, post.scope_key, kind)
+        if not (is_author or editor):
             raise forbidden()
-        if is_author and not author_may_edit(post, kind) and not may_moderate(request, post.scope_key, kind):
+        if post.status not in EDITABLE_STATUSES:
+            raise PostsError(409, ERR_409_NOT_EDITABLE)
+        if is_author and not author_may_edit(post, kind) and not editor:
             raise PostsError(409, ERR_409_NOT_EDITABLE)
         new_title = post.title if title is None else (title or "").strip()
         new_body = post.body if body is None else (body or "")
         new_images = list(post.images or []) if images is None else clean_images(images)
         new_cover = post.cover if cover is None else (cover or "").strip()
+        new_category = post.category if category is None else (category or "").strip()
         if images is not None and cover is None and new_cover not in new_images:
             new_cover = ""
-        _check_content(kind, new_title, new_body, new_images, new_cover)
+        check_content(kind, new_title, new_body, new_images, new_cover, new_category,
+                      complete=post.status != ContentStatus.DRAFT)
+        fields = ["title", "body", "images", "cover", "category", "edited_at", "updated_at"]
+        if expires_at is not _UNSET:
+            _check_expiry(expires_at)
+            post.expires_at = expires_at
+            fields.append("expires_at")
+        if important is not None:
+            post.important = bool(important)
+            fields.append("important")
+        if audience_keys is not None:
+            keys = audience.validate(kind, post.scope_key, audience_keys)
+            post.audience = keys
+            audience.write_index(post, keys)
+            fields.append("audience")
         post.title, post.body, post.images, post.cover = new_title, new_body, new_images, new_cover
+        post.category = new_category
         post.edited_at = timezone.now()
-        post.save(update_fields=["title", "body", "images", "cover", "edited_at", "updated_at"])
+        post.save(update_fields=fields)
     return post
 
 
@@ -250,21 +529,41 @@ def delete_post(request, post_id) -> None:
         emit(events.EVENT_POST_DELETED, events.post_deleted_payload(post, actor), key=str(post.pk))
 
 
-def transition(request, post_id, *, to_state: str, note: str = "") -> PostStateChange:
-    """Move a post along its lifecycle; one history row per move."""
+def transition(request, post_id, *, to_state: str, note: str = "",
+               from_state: str = "") -> PostStateChange | None:
+    """Move a post along its lifecycle; one history row per move.
+
+    ``from_state`` (optional) is the state the caller saw: a mismatch is a
+    409 ``state_conflict`` carrying the current state. Asking for the state
+    the post is already in is a no-op (``None``): a replayed request writes
+    no second history row and emits nothing.
+    """
     actor = require_writer(request)
+    note = (note or "").strip()
     with mutate_and_emit() as emit:
         post, kind = _locked(request, post_id)
-        if kind.lifecycle is None:
+        lc = kind.lifecycle
+        if lc is None:
             raise PostsError(400, ERR_400_NO_LIFECYCLE)
-        if not may_transition(request, post.scope_key, kind):
+        if from_state and from_state != post.state:
+            if post.state == to_state:
+                return None
+            raise PostsError(409, ERR_409_STATE_CONFLICT, {"state": post.state})
+        rules = lc.rules_to(post.state, to_state)
+        mine = [r for r in rules if may_follow(request, post, kind, r)]
+        if post.state == to_state and post.status == ContentStatus.PUBLISHED:
+            return None
+        if rules and not mine:
             raise forbidden()
-        if post.status != ContentStatus.PUBLISHED or to_state not in kind.lifecycle.allowed(post.state):
+        if not rules or post.status != ContentStatus.PUBLISHED:
+            if not any(may_follow(request, post, kind, r) for s in lc.transitions for r in lc.rules(s)):
+                raise forbidden()
             raise PostsError(409, ERR_409_TRANSITION_NOT_ALLOWED,
                              {"from_state": post.state, "to_state": to_state})
+        if not note and all(r.note == "required" for r in mine):
+            raise PostsError(400, ERR_400_NOTE_REQUIRED)
         change = PostStateChange.objects.create(
-            post=post, from_state=post.state, to_state=to_state, actor_id=actor,
-            note=(note or "").strip(),
+            post=post, from_state=post.state, to_state=to_state, actor_id=actor, note=note,
         )
         post.state = to_state
         post.state_changed_at = change.created_at
@@ -276,25 +575,25 @@ def transition(request, post_id, *, to_state: str, note: str = "") -> PostStateC
             "title": post.title,
             "from_state": change.from_state,
             "to_state": change.to_state,
-            "to_label": kind.lifecycle.label(change.to_state),
+            "to_label": lc.label(change.to_state),
             "note": change.note,
             "post_url": events.post_url(post.pk),
         })
     return change
 
 
-def set_status(post_id, status: str) -> Post | None:
-    """Moderation: published <-> blocked. Deleted rows stay deleted."""
-    with transaction.atomic():
-        post = Post.objects.select_for_update().filter(pk=post_id).first()
-        if post is None or post.status == ContentStatus.DELETED or post.status == status:
-            return post
-        post.status = status
-        post.save(update_fields=["status", "updated_at"])
-    return post
+def allowed_moves(request, post, kind: Kind) -> list[str]:
+    """Lifecycle targets THIS caller may move ``post`` to."""
+    lc = kind.lifecycle
+    if lc is None or post.status != ContentStatus.PUBLISHED:
+        return []
+    return list(dict.fromkeys(r.to for r in lc.rules(post.state) if may_follow(request, post, kind, r)))
 
 
 __all__ = [
-    "IMAGE_REF", "author_may_edit", "clean_images", "create_post", "delete_post", "get_visible",
-    "history", "is_overdue", "kind_or_400", "listing", "set_status", "transition", "update_post",
+    "CREATE_STATUSES", "EDITABLE_STATUSES", "EXPIRED_FILTERS", "IMAGE_REF", "ORDERINGS",
+    "allowed_moves", "attention_rank", "author_may_edit", "check_content", "check_post_complete",
+    "clean_images", "create_post", "delete_post", "due_hours_for", "get_visible", "history",
+    "is_expired", "is_overdue", "kind_or_400", "listing", "next_scope_seq", "transition",
+    "update_post",
 ]

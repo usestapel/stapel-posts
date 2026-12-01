@@ -98,7 +98,7 @@ def test_merge_and_erasure(user, other_user):
     theirs = make_post(other_user, kind="appeal", state="new")
     move = PostStateChange.objects.create(post=theirs, from_state="new", to_state="x", actor_id="guest-9")
 
-    assert merge_users("guest-9", str(user.pk)) == {"posts": 0, "moves": 1}
+    assert merge_users("guest-9", str(user.pk)) == {"posts": 0, "moves": 1, "assignments": 0}
     erase_subject("account", str(user.pk))
     assert not Post.objects.filter(pk=post.pk).exists()
     move.refresh_from_db()
@@ -122,7 +122,7 @@ def test_checks_catch_broken_registries(settings):
     assert _ids(c.check_kinds(None)) == ["stapel_posts.E001"]
     assert len(c.check_kinds(None)) == 3
     lifecycle = c.check_lifecycles(None)
-    assert _ids(lifecycle) == ["stapel_posts.E002"] and len(lifecycle) == 4
+    assert _ids(lifecycle) == ["stapel_posts.E002"] and len(lifecycle) == 3
     assert _ids(c.check_bounds(None)) == ["stapel_posts.E003"]
 
 
@@ -149,3 +149,32 @@ def test_discussion_warning(settings):
     settings.STAPEL_POSTS = {"DISCUSSION_FUNCTION": ""}
     assert c.check_discussion(None) == []
     assert isinstance(checks.Warning("x"), checks.CheckMessage)
+
+
+def test_checks_for_the_0_2_0_policy_keys(settings):
+    from stapel_posts import checks as c
+
+    settings.STAPEL_POSTS = {
+        "KINDS": {"a": {"premoderation": True, "category_required": True, "audience": True}},
+        "LIFECYCLES": {"l": {"initial": "x", "states": {"x": {}, "y": {}},
+                             "transitions": {"x": [["y", "nobody"], {"to": "x", "actor": "author"},
+                                                   {"to": "y", "actor": "author", "note": "maybe"}]}}},
+        "SCOPE_PROVIDER": "stapel_posts.tests.fakes.SpaceScope",
+    }
+    kinds = c.check_kinds(None)
+    assert _ids(kinds) == ["stapel_posts.E001"] and len(kinds) == 2
+    assert _ids(c.check_audience(None)) == ["stapel_posts.E006"]
+    lifecycle = c.check_lifecycles(None)
+    assert _ids(lifecycle) == ["stapel_posts.E002"] and len(lifecycle) == 3
+    assert _ids(c.check_assignment(None)) == ["stapel_posts.W003"]
+
+
+def test_seven_state_example_is_sound(settings):
+    from stapel_posts import checks as c
+
+    from .test_tracking import TICKET, TICKET_LIFECYCLE
+
+    settings.STAPEL_POSTS = {"KINDS": {"ticket": TICKET}, "LIFECYCLES": {"ticket": TICKET_LIFECYCLE},
+                             "SCOPE_PROVIDER": "stapel_posts.tests.test_tracking.AssigningScope"}
+    assert c.check_kinds(None) == [] and c.check_lifecycles(None) == []
+    assert c.check_assignment(None) == [] and c.check_audience(None) == []

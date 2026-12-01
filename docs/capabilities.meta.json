@@ -1,7 +1,7 @@
 {
   "_comment": "Hand-curated layer of docs/capabilities.json. The emitter (stapel_posts/_capabilities.py) merges this over the derived axes; an axis in conf.py DEFAULTS marked as an axis but missing here (or vice versa) is a loud emission error. surface_roots + surface are the usage layer: every public function of the selected modules carries an intent line here.",
   "maturity": "alpha",
-  "provides": "Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover. What a post is comes from its KIND (an open registry): who may write it (a capability the host's scope provider answers, or any member), whether it needs a title, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, allowed transitions, who may move a post, a due time — with an append-only history and an overdue flag. Announcements, resident requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name; posts.subject_cards renders its header. Moderation takes a post down through moderation.completed; GDPR erasure deletes the person's posts and blanks their id on others' history.",
+  "provides": "Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover, an optional category from the kind's vocabulary, an optional audience (opaque host keys; empty = the whole scope), a relevance date (expires_at) and an important flag. What a post is comes from its KIND (an open registry): who may write it, who publishes it (drafts, premoderation by a publish capability: draft | pending_moderation | published | unpublished, plus blocked by moderation), whether it needs a title or a category, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, transitions with a per-transition actor (a capability or the author) and note policy, a due time overridable per scope, assignment with an append-only history — with an overdue flag and a 'needs attention first' ordering. Posts are numbered per (scope, kind) and created idempotently by a client key. Announcements, member requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name. Moderation registers the posts_post target when stapel-moderation is installed; GDPR erasure deletes the person's posts and blanks their id on others' history and assignments.",
   "requires": [
     {
       "module": "stapel-core",
@@ -38,27 +38,42 @@
     {
       "name": "KINDS",
       "kind": "registry",
-      "summary": "Open registry {kind: policy | None} merged over the built-in 'post': write_capability, moderate_capability, title (required|optional|none), lifecycle, read (scope|author), author_edits (always|initial|never), discussion, notify_state_change. A policy states only what differs."
+      "summary": "Open registry {kind: policy | None} merged over the built-in 'post': write_capability, moderate_capability, publish_capability, drafts, premoderation, title (required|optional|none), categories, category_required, audience, lifecycle, read (scope|author), author_edits (always|initial|never), discussion, notify_state_change, notify_important, notify_assigned. A policy states only what differs."
     },
     {
       "name": "LIFECYCLES",
       "kind": "registry",
-      "summary": "{name: {initial, states: {s: {label, terminal?}}, transitions: {from: [to]}, transition_capability, due_hours?}}. Changing statuses is a settings edit (plus a data migration for rows in a removed state); system check E002 refuses an inconsistent machine."
+      "summary": "{name: {initial, states: {s: {label, terminal?, stops_due?}}, transitions: {from: [to | [to, actor] | {to, actor, note}]}, transition_capability?, due_hours?, assign_capability?, assignee_capability?}}; actor is 'author' or 'capability:<name>', note 'optional'|'required'. System check E002 refuses an inconsistent machine."
     },
     {
       "name": "SCOPE_PROVIDER",
       "kind": "strategy",
-      "summary": "resolve(request) -> scope_key, can_read(request, scope), has_capability(request, scope, capability). The shipped one is single-scope; a workspace host writes its own (E005 when workspaces is installed)."
+      "summary": "resolve(request) -> scope_key, can_read(request, scope), has_capability(request, scope, capability), member_holds(scope, user_id, capability) for assignees (optional; W003 without it). The shipped one is single-scope; a workspace host writes its own (E005 when workspaces is installed)."
     },
     {
-      "name": "STAPEL_POSTS_POST_PRESENTER / STAPEL_POSTS_STATE_CHANGE_PRESENTER",
+      "name": "STAPEL_POSTS_POST_PRESENTER / STATE_CHANGE / ASSIGNMENT / KIND presenters",
       "kind": "presenter",
-      "summary": "Swap keys (STAPEL_SWAP) for the post and history presenters."
+      "summary": "Swap keys (STAPEL_SWAP) for the post, history, assignment and kind presenters."
     },
     {
       "name": "posts.post.state_changed",
       "kind": "comm_event",
       "summary": "One event per lifecycle move (from, to, actor, change id), so a projection, an SLA board or a notifier follows requests without polling."
+    },
+    {
+      "name": "AUDIENCE_RESOLVER / AUDIENCE_RECIPIENTS",
+      "kind": "strategy",
+      "summary": "Host comm Functions. {scope_key, user_id} -> {keys}: the audience keys a user belongs to, asked once per request, lists filter in SQL. {scope_key, keys, count_only} -> {count, unknown_keys, user_ids?}: validates keys, previews the count, lists recipients of an important post."
+    },
+    {
+      "name": "DUE_HOURS_FUNCTION",
+      "kind": "strategy",
+      "summary": "Host comm Function {scope_key, kind, lifecycle, due_hours} -> {due_hours}: per-scope due time; failure falls back to the lifecycle's."
+    },
+    {
+      "name": "posts.post.published / posts.post.status_changed / posts.post.assigned",
+      "kind": "comm_event",
+      "summary": "Publication moves (published carries important, audience, category and first), status history rows and (re)assignments, identity only."
     },
     {
       "name": "moderation.completed",
@@ -95,6 +110,14 @@
     "kind_names": {
       "kind": "predicate",
       "intent": "The registered kind names, sorted."
+    },
+    "parse_rule": {
+      "kind": "predicate",
+      "intent": "One transition rule from its settings form (bare target, [to, actor] or {to, actor, note}) as a Rule; raises InvalidRule. System check E002 reports what it refuses."
+    },
+    "normalize_categories": {
+      "kind": "predicate",
+      "intent": "A kind's category vocabulary as {key: {label}} from a dict or a list of keys."
     }
   }
 }
