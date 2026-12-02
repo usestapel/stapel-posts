@@ -363,3 +363,37 @@ class TestKindsAndReplay:
         assert "stops_due" in comps["State"]["required"]
         assert "replayed" in comps["PostCreateResponse"]["required"]
         assert "/posts/api/v1/posts/{post_id}/assignees/" in schema["paths"]
+
+
+class LegacyPostPresenter:
+    """A host presenter written against 0.2.0: ``present(post, request)``."""
+
+    def present(self, post, request):
+        from stapel_posts.presenters import PostPresenter
+
+        return PostPresenter().present_many([post], request)[0]
+
+    def present_many(self, posts, request):
+        from stapel_posts.presenters import PostPresenter
+
+        return PostPresenter().present_many(posts, request)
+
+
+class TestSwappedPresenterCompat:
+    def test_a_020_post_presenter_still_creates(self, cast, client_for, settings):
+        from stapel_core.django import swappable
+
+        from stapel_posts.presenters import POST_PRESENTER_KEY
+
+        author, _, _, _ = cast
+        settings.STAPEL_SWAP = {POST_PRESENTER_KEY: "stapel_posts.tests.test_offered_actions.LegacyPostPresenter"}
+        swappable._cache.pop(POST_PRESENTER_KEY, None)
+        try:
+            payload = {"kind": "ticket", "body": "Lamp", "category": "lights", "client_key": "k-legacy"}
+            first = client_for(author).post(f"{V1}/posts/", payload, format="json")
+            again = client_for(author).post(f"{V1}/posts/", payload, format="json")
+        finally:
+            swappable._cache.pop(POST_PRESENTER_KEY, None)
+        assert first.status_code == 201, first.content
+        assert first.json()["replayed"] is False
+        assert again.status_code == 200 and again.json()["replayed"] is True

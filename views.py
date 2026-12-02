@@ -157,8 +157,11 @@ class _PostsView(StapelAPIView):
             return StapelErrorResponse(status, exc.error_key, exc.params or None)
         return super().handle_exception(exc)
 
-    def _post_response(self, request, post, *, status=200, **present):
-        dto = get_post_presenter()().present(post, request, **present)
+    def _post_response(self, request, post, *, status=200, replayed=None):
+        # A swapped presenter keeps the 0.2.0 signature ``present(post, request)``.
+        dto = get_post_presenter()().present(post, request)
+        if replayed is not None:
+            dto.replayed = bool(replayed)
         return self.serialized_response(dto, status=status)
 
 

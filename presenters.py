@@ -73,10 +73,8 @@ def _category(kind, key: str) -> CategoryDTO | None:
 class PostPresenter:
     """Posts -> PostDTOs for one request's viewer."""
 
-    def present(self, post, request, *, replayed: bool = False) -> PostDTO:
-        dto = self.present_many([post], request)[0]
-        dto.replayed = bool(replayed)
-        return dto
+    def present(self, post, request) -> PostDTO:
+        return self.present_many([post], request)[0]
 
     def present_many(self, posts, request) -> list[PostDTO]:
         from django.utils import timezone

@@ -12,6 +12,8 @@ Two kind policy keys, each a dotted path or a callable (``""`` = none):
     ``reader(*, posts, request) -> {post_id: dict}`` — once per kind per
     presented page; the dict becomes the response's read-only ``extra``.
     A failing reader degrades to ``extra: null`` (logged), like author cards.
+    Every viewer of a post receives its ``extra``: the reader filters by
+    ``request`` itself.
 
 A hook refuses with :class:`HookRefused`, naming an error key the host
 registered (``register_service_errors``); the endpoint answers with that key

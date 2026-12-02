@@ -77,7 +77,7 @@
 | `author_unpublish` / `author_delete` | `always` / `initial` / `never` | Whether an author who is not a publisher (moderator for delete) may unpublish / delete their own post; `initial`: only while in the lifecycle's initial state. Offered `statuses` / `deletable` follow. |
 | `extra` | `none` / `optional` / `required` | The create request's opaque `extra` object; not `none` needs a `create_hook` (E001). |
 | `create_hook` | dotted path or callable | `hook(*, post, kind, extra, request)` inside the create transaction after the row exists; `hooks.HookRefused(error_key, status=, params=)` answers the host's key; any exception rolls the create back. Not run on a `client_key` replay. E007 when it does not import. |
-| `extra_reader` | dotted path or callable | `reader(*, posts, request) -> {post_id: dict}`, one call per kind per page → `PostResponse.extra` (a failure degrades to null). |
+| `extra_reader` | dotted path or callable | `reader(*, posts, request) -> {post_id: dict}`, one call per kind per page → `PostResponse.extra` (a failure degrades to null). Every viewer of the post receives it: the reader filters by `request` itself. |
 
 ### Publication moves (`services/publication.py`, `MOVES`)
 

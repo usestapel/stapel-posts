@@ -56,6 +56,8 @@ server accepts. Additive and backward compatible (pre-1.0 patch).
   `status_note`, derived from the latest publication move, shown to the
   author and publishers only. No new status and no migration: the history
   already records who moved the post from where.
+- A host post presenter swapped in against 0.2.0 (`present(post, request)`)
+  keeps working: the view sets `replayed` on the DTO it returns.
 
 ## [0.2.0] - 2026-12-02
 
