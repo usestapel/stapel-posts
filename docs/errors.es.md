@@ -1,6 +1,6 @@
 # Errors — Español
 
-`72` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`75` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
@@ -29,6 +29,9 @@
 | `error.400.posts_cover_not_an_image` | 400 | — | `fix_input` | La portada debe ser una de las imágenes de la publicación |
 | `error.400.posts_empty_post` | 400 | — | `fix_input` | Una publicación necesita un título, un texto o al menos una imagen |
 | `error.400.posts_expires_in_past` | 400 | — | `fix_input` | La fecha de vigencia debe estar en el futuro |
+| `error.400.posts_extra_not_allowed` | 400 | — | `fix_input` | Este tipo de publicación no admite datos adicionales |
+| `error.400.posts_extra_required` | 400 | — | `fix_input` | Este tipo de publicación necesita datos adicionales |
+| `error.400.posts_extra_too_large` | 400 | `max` | `fix_input` | Los datos adicionales superan los {max} bytes |
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | Esta imagen no es una referencia de subida válida |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | Este tipo de publicación no tiene un estado que cambiar |
 | `error.400.posts_note_required` | 400 | — | `fix_input` | Indica el motivo del cambio |

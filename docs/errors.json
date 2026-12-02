@@ -232,6 +232,32 @@
     "owner": "stapel_posts"
   },
   {
+    "code": "error.400.posts_extra_not_allowed",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "This kind of post takes no additional data",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_extra_required",
+    "status": 400,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "This kind of post needs additional data",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.400.posts_extra_too_large",
+    "status": 400,
+    "params": [
+      "max"
+    ],
+    "remediation": "fix_input",
+    "en": "The additional data is larger than {max} bytes",
+    "owner": "stapel_posts"
+  },
+  {
     "code": "error.400.posts_image_ref_invalid",
     "status": 400,
     "params": [],

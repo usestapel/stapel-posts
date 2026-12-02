@@ -33,7 +33,7 @@ STABLE_COMPONENTS = {
     "Category", "HistoryAxisEnum", "PublicationRequest", "AssignRequest", "AssignmentResponse",
     "KindResponse", "Lifecycle", "AudiencePreviewResponse",
     "PostCreateResponse", "Transition", "AssigneeCandidatesResponse", "NotePolicyEnum",
-    "TitlePolicyEnum", "AttentionBucketEnum", "NullEnum",
+    "PresencePolicyEnum", "AttentionBucketEnum", "NullEnum", "StatusReasonEnum",
 }
 
 

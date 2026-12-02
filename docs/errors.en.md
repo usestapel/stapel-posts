@@ -1,6 +1,6 @@
 # Errors — English
 
-`72` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
+`75` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
 
 | Code | Status | Params | Remediation | Text |
 |---|---|---|---|---|
@@ -29,6 +29,9 @@
 | `error.400.posts_cover_not_an_image` | 400 | — | `fix_input` | The cover must be one of the post's images |
 | `error.400.posts_empty_post` | 400 | — | `fix_input` | A post needs a title, text or at least one image |
 | `error.400.posts_expires_in_past` | 400 | — | `fix_input` | The relevance date must be in the future |
+| `error.400.posts_extra_not_allowed` | 400 | — | `fix_input` | This kind of post takes no additional data |
+| `error.400.posts_extra_required` | 400 | — | `fix_input` | This kind of post needs additional data |
+| `error.400.posts_extra_too_large` | 400 | `max` | `fix_input` | The additional data is larger than {max} bytes |
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | This image is not a valid upload reference |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | This kind of post has no status to change |
 | `error.400.posts_note_required` | 400 | — | `fix_input` | Give a reason for this change |

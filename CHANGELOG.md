@@ -34,8 +34,28 @@ server accepts. Additive and backward compatible (pre-1.0 patch).
   `assignable` said false and the assignee could not open the post).
 - Create answers `PostCreateResponse` = `PostResponse` + `replayed`
   (true with HTTP 200 on a `client_key` replay).
-- `KindResponse.title` is typed `TitlePolicyEnum` (`required | optional |
-  none`).
+- `KindResponse.title` is typed `PresencePolicyEnum` (`required | optional |
+  none`; the same enum types the new `KindResponse.extra`).
+- **Host data on create.** Kind keys `extra` (`none | optional | required`),
+  `create_hook` and `extra_reader` (dotted path or callable). The create
+  request's opaque `extra` object (≤ `EXTRA_MAX_BYTES`, never stored here)
+  goes to `create_hook(*, post, kind, extra, request)` INSIDE the create
+  transaction after the post row exists; `stapel_posts.hooks.HookRefused(
+  error_key, status=, params=)` answers with the host's key and rolls the
+  whole create back. A `client_key` replay runs no hook. `extra_reader(*,
+  posts, request) -> {post_id: dict}` (one call per kind per page) fills
+  the read-only `PostResponse.extra`. Errors `posts_extra_not_allowed`,
+  `posts_extra_required`, `posts_extra_too_large`; checks E001 (policy
+  values, `extra` without a hook) and E007 (hook does not import).
+- **Author-side publication policy.** Kind keys `author_unpublish` and
+  `author_delete` (`always` (default, the 0.2.0 behaviour) | `initial` (only
+  while in the lifecycle's initial state) | `never`) for an author who is
+  not a publisher/moderator; `statuses` and `deletable` follow them.
+- **Why a post is in its status.** `PostResponse.status_reason`
+  (`declined | returned | taken_down | withdrawn | blocked`, null) and
+  `status_note`, derived from the latest publication move, shown to the
+  author and publishers only. No new status and no migration: the history
+  already records who moved the post from where.
 
 ## [0.2.0] - 2026-12-02
 

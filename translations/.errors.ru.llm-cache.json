@@ -35,6 +35,18 @@
     "hash": "d7866407a6ecc084",
     "text": "Дата актуальности должна быть в будущем"
   },
+  "error.400.posts_extra_not_allowed": {
+    "hash": "458dda6acfffcb07",
+    "text": "Для такого поста дополнительные данные не принимаются"
+  },
+  "error.400.posts_extra_required": {
+    "hash": "67c50034b60d15f7",
+    "text": "Для такого поста нужны дополнительные данные"
+  },
+  "error.400.posts_extra_too_large": {
+    "hash": "a901973f7a3dabfc",
+    "text": "Дополнительные данные больше {max} байт"
+  },
   "error.400.posts_image_ref_invalid": {
     "hash": "6f2dfd75f92e980e",
     "text": "Это изображение не является корректной ссылкой на загрузку"

@@ -9,8 +9,9 @@ from rest_framework import serializers
 from stapel_core.media.drf import VariantMetaSerializer
 
 from . import models as m
-from .kinds import NOTE_POLICIES, TITLE_POLICIES
+from .kinds import EXTRA_POLICIES, NOTE_POLICIES, TITLE_POLICIES
 from .services.posts import ATTENTION_BUCKETS
+from .services.publication import STATUS_REASONS
 
 IMAGE_META_STATUSES = ("ok", "partial", "missing")
 
@@ -114,6 +115,18 @@ class PostResponseSerializer(serializers.Serializer):
         help_text="The bucket of ordering=attention: overdue | waiting (for pickup: initial state or "
                   "unassigned) | open | paused (a stops_due state) | closed (terminal). Null without a "
                   "lifecycle.")
+    status_reason = serializers.ChoiceField(
+        choices=STATUS_REASONS, allow_null=True,
+        help_text="Why the post is in its current status, for its author and publishers only (null for "
+                  "everyone else and for an unexplained status): declined (a submission refused by a "
+                  "publisher), returned (sent back to draft by a publisher), taken_down (a live post "
+                  "unpublished by a publisher), withdrawn (by its author), blocked (moderation).")
+    status_note = serializers.CharField(
+        max_length=m.NOTE_MAX_LENGTH, allow_blank=True,
+        help_text="The note of the move status_reason names; blank when status_reason is null.")
+    extra = serializers.DictField(
+        allow_null=True,
+        help_text="Read-only data the host attaches per kind (the kind's extra_reader); null when none.")
 
 
 class PostCreateResponseSerializer(PostResponseSerializer):
@@ -158,6 +171,10 @@ class PostCreateRequestSerializer(serializers.Serializer):
                                        default="")
     status = serializers.ChoiceField(choices=m.ContentStatus.choices, required=False,
                                      default=m.ContentStatus.PUBLISHED)
+    extra = serializers.DictField(
+        required=False, allow_null=True, default=None,
+        help_text="Opaque data for the kind's create hook (kind policy extra: none | optional | "
+                  "required); never stored by posts. Bounded by EXTRA_MAX_BYTES.")
 
 
 class PostUpdateRequestSerializer(serializers.Serializer):
@@ -222,6 +239,9 @@ class KindResponseSerializer(serializers.Serializer):
     premoderation = serializers.BooleanField()
     audience = serializers.BooleanField()
     discussion = serializers.BooleanField()
+    extra = serializers.ChoiceField(
+        choices=EXTRA_POLICIES,
+        help_text="Whether create takes the opaque extra object: none (refused) | optional | required.")
     lifecycle = LifecycleSerializer(allow_null=True)
     can_write = serializers.BooleanField()
     can_publish = serializers.BooleanField()

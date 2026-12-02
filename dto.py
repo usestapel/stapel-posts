@@ -58,6 +58,9 @@ class PostDTO:
     statuses they may move it to. ``attention`` is the server's "needs
     attention" bucket (null without a lifecycle). ``cover`` is the chosen
     main image, or null. ``replayed`` is only rendered by create.
+    ``status_reason``/``status_note`` explain the current publication
+    status to its author and publishers only (null/"" for everyone else);
+    ``extra`` is the kind's ``extra_reader`` answer, or null.
     """
 
     id: int
@@ -94,6 +97,9 @@ class PostDTO:
     statuses: list[str] = field(default_factory=list)
     attention: Optional[str] = None
     replayed: bool = False
+    status_reason: Optional[str] = None
+    status_note: str = ""
+    extra: Optional[dict] = None
 
 
 @dataclass
@@ -157,3 +163,4 @@ class KindDTO:
     can_write: bool
     can_publish: bool
     can_assign: bool
+    extra: str = "none"

@@ -71,6 +71,9 @@ _MACHINE_RU = {
     "error.503.posts_assignee_unverifiable": "Сейчас нельзя проверить исполнителя, попробуйте чуть позже",
     "error.409.posts_not_assignable": "Назначить исполнителя можно только опубликованному посту",
     "error.503.posts_assignees_unavailable": "Список тех, кого можно назначить, здесь недоступен",
+    "error.400.posts_extra_not_allowed": "Для такого поста дополнительные данные не принимаются",
+    "error.400.posts_extra_required": "Для такого поста нужны дополнительные данные",
+    "error.400.posts_extra_too_large": "Дополнительные данные больше {max} байт",
 }
 
 _MACHINE_ES = {
@@ -103,6 +106,9 @@ _MACHINE_ES = {
     "error.503.posts_assignee_unverifiable": "Ahora no se puede comprobar el responsable; inténtalo en breve",
     "error.409.posts_not_assignable": "Solo se puede asignar una publicación ya publicada",
     "error.503.posts_assignees_unavailable": "La lista de personas asignables no está disponible aquí",
+    "error.400.posts_extra_not_allowed": "Este tipo de publicación no admite datos adicionales",
+    "error.400.posts_extra_required": "Este tipo de publicación necesita datos adicionales",
+    "error.400.posts_extra_too_large": "Los datos adicionales superan los {max} bytes",
 }
 
 _MACHINE = {"ru": _MACHINE_RU, "es": _MACHINE_ES}

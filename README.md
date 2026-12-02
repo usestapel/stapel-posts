@@ -30,7 +30,7 @@ pip install stapel-posts
 | Config axes | 1 |
 | Usage surface | 6 |
 | Extension points | 9 |
-| Error codes | 72 |
+| Error codes | 75 |
 | Documented flows | 2 |
 | Fleet dependencies | [`stapel-cdn`](https://github.com/usestapel/stapel-cdn) (optional) · [`stapel-chat`](https://github.com/usestapel/stapel-chat) (optional) · [`stapel-core`](https://github.com/usestapel/stapel-core) · [`stapel-moderation`](https://github.com/usestapel/stapel-moderation) (optional) · [`stapel-notifications`](https://github.com/usestapel/stapel-notifications) (optional) · [`stapel-profiles`](https://github.com/usestapel/stapel-profiles) (optional) |
 

@@ -50,6 +50,7 @@
 | `SCOPE_PROVIDER` | `stapel_posts.scope.DefaultScopeProvider` | REPLACE. Dotted path. |
 | `WRITE_REQUIRES_ACCOUNT` | `True` | Axis. Guest writes → `error.403.posts_write_requires_account`. |
 | `MAX_IMAGES` / `MAX_BODY_LENGTH` | `10` / `10000` | Bounds (E003). |
+| `EXTRA_MAX_BYTES` | `16384` | Ceiling of a create's `extra` (compact JSON). |
 | `DISCUSSION_FUNCTION` / `DISCUSSION_SUBJECT_TYPE` | `chat.open_subject_room` / `post` | The room seam; `""` turns discussions off. |
 | `CARDS_FUNCTION` / `MEDIA_FUNCTION` | `profiles.public_cards` / `cdn.describe_many` | `""` disables (degraded rendering). |
 | `NOTIFY` / `POST_URL_TEMPLATE` | `True` / `""` | State-change notifications; `{post_id}` link. |
@@ -73,6 +74,10 @@
 | `audience` | bool | Posts of this kind may carry audience keys. |
 | `notify_important` | notification type or `""` | Sent to `AUDIENCE_RECIPIENTS` on the FIRST publication of an important post (dedup key per post and user). |
 | `notify_assigned` | notification type or `""` | Sent to a new assignee. |
+| `author_unpublish` / `author_delete` | `always` / `initial` / `never` | Whether an author who is not a publisher (moderator for delete) may unpublish / delete their own post; `initial`: only while in the lifecycle's initial state. Offered `statuses` / `deletable` follow. |
+| `extra` | `none` / `optional` / `required` | The create request's opaque `extra` object; not `none` needs a `create_hook` (E001). |
+| `create_hook` | dotted path or callable | `hook(*, post, kind, extra, request)` inside the create transaction after the row exists; `hooks.HookRefused(error_key, status=, params=)` answers the host's key; any exception rolls the create back. Not run on a `client_key` replay. E007 when it does not import. |
+| `extra_reader` | dotted path or callable | `reader(*, posts, request) -> {post_id: dict}`, one call per kind per page → `PostResponse.extra` (a failure degrades to null). |
 
 ### Publication moves (`services/publication.py`, `MOVES`)
 
@@ -178,7 +183,10 @@ capability and the publication status (lifecycle moves and assignment only
 on a published post) — `tests/test_offered_actions.py` walks every move
 across actors and statuses. Create answers `PostCreateResponse` = the post +
 `replayed` (true on a `client_key` replay, HTTP 200). States everywhere
-carry `stops_due`.
+carry `stops_due`. `status_reason` (`declined | returned | taken_down |
+withdrawn | blocked`) and `status_note` explain the current publication
+status from its latest move, to the author and publishers only; `extra` is
+the kind's `extra_reader` answer.
 History rows on the `status` axis (publication moves and their notes) reach
 only the author, the kind's publishers and moderators.
 

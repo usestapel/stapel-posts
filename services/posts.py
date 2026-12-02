@@ -23,6 +23,9 @@ from ..errors import (
     ERR_400_COVER_NOT_AN_IMAGE,
     ERR_400_EMPTY_POST,
     ERR_400_EXPIRES_IN_PAST,
+    ERR_400_EXTRA_NOT_ALLOWED,
+    ERR_400_EXTRA_REQUIRED,
+    ERR_400_EXTRA_TOO_LARGE,
     ERR_400_IMAGE_REF_INVALID,
     ERR_400_NO_LIFECYCLE,
     ERR_400_NOTE_REQUIRED,
@@ -35,6 +38,7 @@ from ..errors import (
     ERR_409_STATE_CONFLICT,
     ERR_409_TRANSITION_NOT_ALLOWED,
 )
+from .. import hooks
 from ..kinds import Kind, UnknownKind, get_kind, kind_names
 from ..models import IMAGE_REF_MAX_LENGTH, ContentStatus, HistoryAxis, Post, PostCounter, PostStateChange
 from . import PostsError, audience, events
@@ -412,12 +416,32 @@ def _replay(author: str, kind: str, client_key: str) -> Post | None:
     return post
 
 
+def _clean_extra(kind: Kind, extra) -> dict:
+    from .. import hooks
+
+    try:
+        extra = hooks.check_extra(extra)
+    except hooks.ExtraTooLarge as exc:
+        from ..conf import posts_settings
+
+        raise PostsError(400, ERR_400_EXTRA_TOO_LARGE, {"max": int(posts_settings.EXTRA_MAX_BYTES)}) from exc
+    except TypeError as exc:
+        raise PostsError(400, ERR_400_EXTRA_NOT_ALLOWED) from exc
+    if extra and kind.extra == "none":
+        raise PostsError(400, ERR_400_EXTRA_NOT_ALLOWED)
+    if not extra and kind.extra == "required":
+        raise PostsError(400, ERR_400_EXTRA_REQUIRED)
+    return extra
+
+
 def create_post(request, *, kind: str, title: str = "", body: str = "", images=None,
                 cover: str = "", category: str = "", audience_keys=None, expires_at=None,
                 important: bool = False, client_key: str = "",
-                status: str = ContentStatus.PUBLISHED) -> tuple[Post, bool]:
+                status: str = ContentStatus.PUBLISHED, extra=None) -> tuple[Post, bool]:
     """Create a post; ``(post, created)``. A replayed ``client_key`` returns
-    the post it created first, unchanged, and emits nothing."""
+    the post it created first, unchanged, emits nothing and runs no hook.
+    ``extra`` goes to the kind's ``create_hook`` inside the transaction and
+    is not stored here (``hooks``)."""
     author = require_writer(request)
     policy = kind_or_400(kind)
     scope_key = _resolve_scope(request)
@@ -442,6 +466,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
     check_content(policy, title, body, refs, cover, category, complete=status != ContentStatus.DRAFT)
     _check_expiry(expires_at)
     keys = audience.validate(policy, scope_key, audience_keys)
+    extra = _clean_extra(policy, extra)
     lc = policy.lifecycle
     due_hours = due_hours_for(scope_key, policy) if lc else None
     try:
@@ -463,6 +488,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
             if status == ContentStatus.PUBLISHED:
                 post.published_at = post.created_at
             post.save(update_fields=["state_changed_at", "due_at", "published_at"])
+            hooks.run_create_hook(post=post, kind=policy, extra=extra, request=request)
             emit(events.EVENT_POST_CREATED, events.post_created_payload(post), key=str(post.pk))
             if status == ContentStatus.PUBLISHED:
                 emit(events.EVENT_POST_PUBLISHED, events.published_payload(post, author, first=True),
@@ -554,12 +580,21 @@ def update_post(request, post_id, *, title=None, body=None, images=None, cover=N
     return post
 
 
+def may_delete(request, post, kind: Kind) -> bool:
+    """A moderator, or the author while the kind's ``author_delete`` allows."""
+    if post.status == ContentStatus.DELETED or not may_act(request):
+        return False
+    if may_moderate(request, post.scope_key, kind):
+        return True
+    return viewer_id(request) == str(post.author_id) and kind.author_may(kind.author_delete, post)
+
+
 def delete_post(request, post_id) -> None:
     """Soft delete by the author or a holder of the kind's moderate capability."""
     actor = require_writer(request)
     with mutate_and_emit() as emit:
         post, kind = _locked(request, post_id)
-        if actor != str(post.author_id) and not may_moderate(request, post.scope_key, kind):
+        if not may_delete(request, post, kind):
             raise forbidden()
         post.status = ContentStatus.DELETED
         post.save(update_fields=["status", "updated_at"])
@@ -645,6 +680,6 @@ __all__ = [
     "ATTENTION_BUCKETS", "CREATE_STATUSES", "EDITABLE_STATUSES", "EXPIRED_FILTERS", "IMAGE_REF",
     "ORDERINGS", "allowed_moves", "attention_bucket", "attention_rank", "author_may_edit",
     "check_content", "check_post_complete", "clean_images", "create_post", "delete_post",
-    "due_hours_for", "get_visible", "history", "is_expired", "is_overdue", "kind_or_400", "listing",
+    "due_hours_for", "get_visible", "history", "is_expired", "is_overdue", "kind_or_400", "listing", "may_delete",
     "next_scope_seq", "offered_moves", "transition", "update_post",
 ]

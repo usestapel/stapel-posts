@@ -284,6 +284,9 @@
               "error.400.posts_cover_not_an_image",
               "error.400.posts_empty_post",
               "error.400.posts_expires_in_past",
+              "error.400.posts_extra_not_allowed",
+              "error.400.posts_extra_required",
+              "error.400.posts_extra_too_large",
               "error.400.posts_image_ref_invalid",
               "error.400.posts_status_not_allowed",
               "error.400.posts_title_not_allowed",
@@ -1823,7 +1826,7 @@
             "maxLength": 32
           },
           "title": {
-            "$ref": "#/components/schemas/TitlePolicyEnum"
+            "$ref": "#/components/schemas/PresencePolicyEnum"
           },
           "categories": {
             "type": "array",
@@ -1845,6 +1848,14 @@
           },
           "discussion": {
             "type": "boolean"
+          },
+          "extra": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PresencePolicyEnum"
+              }
+            ],
+            "description": "Whether create takes the opaque extra object: none (refused) | optional | required.\n\n* `none` - none\n* `optional` - optional\n* `required` - required"
           },
           "lifecycle": {
             "allOf": [
@@ -1873,6 +1884,7 @@
           "category_required",
           "discussion",
           "drafts",
+          "extra",
           "lifecycle",
           "name",
           "premoderation",
@@ -2025,6 +2037,12 @@
               }
             ],
             "default": "published"
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": {},
+            "nullable": true,
+            "description": "Opaque data for the kind's create hook (kind policy extra: none | optional | required); never stored by posts. Bounded by EXTRA_MAX_BYTES."
           }
         },
         "required": [
@@ -2204,6 +2222,29 @@
               }
             ]
           },
+          "status_reason": {
+            "nullable": true,
+            "description": "Why the post is in its current status, for its author and publishers only (null for everyone else and for an unexplained status): declined (a submission refused by a publisher), returned (sent back to draft by a publisher), taken_down (a live post unpublished by a publisher), withdrawn (by its author), blocked (moderation).\n\n* `declined` - declined\n* `returned` - returned\n* `taken_down` - taken_down\n* `withdrawn` - withdrawn\n* `blocked` - blocked",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StatusReasonEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "status_note": {
+            "type": "string",
+            "description": "The note of the move status_reason names; blank when status_reason is null.",
+            "maxLength": 1000
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": {},
+            "nullable": true,
+            "description": "Read-only data the host attaches per kind (the kind's extra_reader); null when none."
+          },
           "replayed": {
             "type": "boolean",
             "description": "True when client_key matched an earlier create: nothing was created (HTTP 200)."
@@ -2228,6 +2269,7 @@
           "edited_at",
           "expired",
           "expires_at",
+          "extra",
           "id",
           "images",
           "important",
@@ -2240,6 +2282,8 @@
           "state",
           "state_changed_at",
           "status",
+          "status_note",
+          "status_reason",
           "statuses",
           "title",
           "transitions",
@@ -2458,6 +2502,29 @@
                 "$ref": "#/components/schemas/NullEnum"
               }
             ]
+          },
+          "status_reason": {
+            "nullable": true,
+            "description": "Why the post is in its current status, for its author and publishers only (null for everyone else and for an unexplained status): declined (a submission refused by a publisher), returned (sent back to draft by a publisher), taken_down (a live post unpublished by a publisher), withdrawn (by its author), blocked (moderation).\n\n* `declined` - declined\n* `returned` - returned\n* `taken_down` - taken_down\n* `withdrawn` - withdrawn\n* `blocked` - blocked",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StatusReasonEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "status_note": {
+            "type": "string",
+            "description": "The note of the move status_reason names; blank when status_reason is null.",
+            "maxLength": 1000
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": {},
+            "nullable": true,
+            "description": "Read-only data the host attaches per kind (the kind's extra_reader); null when none."
           }
         },
         "required": [
@@ -2479,6 +2546,7 @@
           "edited_at",
           "expired",
           "expires_at",
+          "extra",
           "id",
           "images",
           "important",
@@ -2490,11 +2558,22 @@
           "state",
           "state_changed_at",
           "status",
+          "status_note",
+          "status_reason",
           "statuses",
           "title",
           "transitions",
           "updated_at"
         ]
+      },
+      "PresencePolicyEnum": {
+        "enum": [
+          "required",
+          "optional",
+          "none"
+        ],
+        "type": "string",
+        "description": "* `required` - required\n* `optional` - optional\n* `none` - none"
       },
       "PublicationRequest": {
         "type": "object",
@@ -2621,14 +2700,16 @@
           "to_state"
         ]
       },
-      "TitlePolicyEnum": {
+      "StatusReasonEnum": {
         "enum": [
-          "required",
-          "optional",
-          "none"
+          "declined",
+          "returned",
+          "taken_down",
+          "withdrawn",
+          "blocked"
         ],
         "type": "string",
-        "description": "* `required` - required\n* `optional` - optional\n* `none` - none"
+        "description": "* `declined` - declined\n* `returned` - returned\n* `taken_down` - taken_down\n* `withdrawn` - withdrawn\n* `blocked` - blocked"
       },
       "Transition": {
         "type": "object",

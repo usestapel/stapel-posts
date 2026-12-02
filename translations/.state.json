@@ -36,6 +36,18 @@
       "hash": "d7866407a6ecc084",
       "origin": "llm"
     },
+    "error.400.posts_extra_not_allowed": {
+      "hash": "458dda6acfffcb07",
+      "origin": "llm"
+    },
+    "error.400.posts_extra_required": {
+      "hash": "67c50034b60d15f7",
+      "origin": "llm"
+    },
+    "error.400.posts_extra_too_large": {
+      "hash": "a901973f7a3dabfc",
+      "origin": "llm"
+    },
     "error.400.posts_image_ref_invalid": {
       "hash": "6f2dfd75f92e980e",
       "origin": "llm"
@@ -152,6 +164,18 @@
     },
     "error.400.posts_expires_in_past": {
       "hash": "d7866407a6ecc084",
+      "origin": "llm"
+    },
+    "error.400.posts_extra_not_allowed": {
+      "hash": "458dda6acfffcb07",
+      "origin": "llm"
+    },
+    "error.400.posts_extra_required": {
+      "hash": "67c50034b60d15f7",
+      "origin": "llm"
+    },
+    "error.400.posts_extra_too_large": {
+      "hash": "a901973f7a3dabfc",
       "origin": "llm"
     },
     "error.400.posts_image_ref_invalid": {

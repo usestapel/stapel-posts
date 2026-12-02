@@ -35,6 +35,18 @@
     "hash": "d7866407a6ecc084",
     "text": "La fecha de vigencia debe estar en el futuro"
   },
+  "error.400.posts_extra_not_allowed": {
+    "hash": "458dda6acfffcb07",
+    "text": "Este tipo de publicación no admite datos adicionales"
+  },
+  "error.400.posts_extra_required": {
+    "hash": "67c50034b60d15f7",
+    "text": "Este tipo de publicación necesita datos adicionales"
+  },
+  "error.400.posts_extra_too_large": {
+    "hash": "a901973f7a3dabfc",
+    "text": "Los datos adicionales superan los {max} bytes"
+  },
   "error.400.posts_image_ref_invalid": {
     "hash": "6f2dfd75f92e980e",
     "text": "Esta imagen no es una referencia de subida válida"

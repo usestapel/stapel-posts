@@ -56,6 +56,21 @@ BUILTIN_KINDS = {
         "notify_important": "",
         # Notification type sent to a new assignee ("" = none).
         "notify_assigned": "",
+        # Whether the author (without the publish right) may unpublish their
+        # own live post / delete their own post: "always" | "initial" (only
+        # while the post sits in its lifecycle's initial state) | "never".
+        "author_unpublish": "always",
+        "author_delete": "always",
+        # The create request's opaque ``extra`` object: "none" (refused) |
+        # "optional" | "required". Needs a create_hook; posts never stores it.
+        "extra": "none",
+        # Dotted path to ``hook(*, post, kind, extra, request) -> None``, run
+        # INSIDE the create transaction after the post row exists; raise
+        # ``stapel_posts.hooks.HookRefused`` to refuse (the create rolls back).
+        "create_hook": "",
+        # Dotted path to ``reader(*, posts, request) -> {post_id: dict}``, one
+        # call per kind per page; fills the read-only ``extra`` of a response.
+        "extra_reader": "",
     },
 }
 
@@ -105,6 +120,9 @@ DEFAULTS = {
     # stapel-moderation target type registered for posts when moderation is
     # installed and the host has not declared it; "" registers nothing.
     "MODERATION_TARGET_TYPE": "posts_post",
+    # Ceiling of a create request's opaque ``extra`` object, in bytes of its
+    # compact JSON.
+    "EXTRA_MAX_BYTES": 16384,
 }
 
 posts_settings = AppSettings(

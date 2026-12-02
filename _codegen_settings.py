@@ -108,12 +108,16 @@ def enum_name_overrides() -> dict:
     from stapel_posts.models import ContentStatus, HistoryAxis
     from stapel_posts.serializers import IMAGE_META_STATUSES
     from stapel_posts.services.posts import ATTENTION_BUCKETS
+    from stapel_posts.services.publication import STATUS_REASONS
 
     return {
         "ContentStatusEnum": ContentStatus,
         "HistoryAxisEnum": HistoryAxis,
         "ImageMetaStatusEnum": list(IMAGE_META_STATUSES),
         "NotePolicyEnum": list(NOTE_POLICIES),
-        "TitlePolicyEnum": list(TITLE_POLICIES),
+        # title and extra share one value set (required | optional | none):
+        # drf-spectacular names an enum by its values, so one name serves both.
+        "PresencePolicyEnum": list(TITLE_POLICIES),
         "AttentionBucketEnum": list(ATTENTION_BUCKETS),
+        "StatusReasonEnum": list(STATUS_REASONS),
     }

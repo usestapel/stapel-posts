@@ -52,6 +52,18 @@ def _may(request, post, kind, who: str) -> bool:
     return is_author or is_publisher(request, post.scope_key, kind)
 
 
+def _may_move(request, post, kind, from_status: str, to_status: str) -> bool:
+    """``_may`` plus the kind's ``author_unpublish``: an author who is not a
+    publisher takes their live post down only while the policy allows."""
+    who = MOVES.get((from_status, to_status))
+    if who is None or not _may(request, post, kind, who):
+        return False
+    if (from_status, to_status) == (S.PUBLISHED, S.UNPUBLISHED) and not is_publisher(
+            request, post.scope_key, kind):
+        return kind.author_may(kind.author_unpublish, post)
+    return True
+
+
 def _applies(kind, from_status: str, to_status: str) -> bool:
     if to_status == S.PENDING_MODERATION and not kind.premoderation:
         return False
@@ -68,8 +80,8 @@ def allowed_statuses(request, post, kind) -> list[str]:
     if not may_act(request):
         return []
     return [
-        to for (src, to), who in MOVES.items()
-        if src == post.status and _applies(kind, src, to) and _may(request, post, kind, who)
+        to for (src, to) in MOVES
+        if src == post.status and _applies(kind, src, to) and _may_move(request, post, kind, src, to)
     ]
 
 
@@ -91,7 +103,7 @@ def move(request, post_id, *, to_status: str, note: str = "") -> PostStateChange
                 raise forbidden()
             raise PostsError(409, ERR_409_STATUS_MOVE_NOT_ALLOWED,
                              {"from_status": from_status, "to_status": to_status})
-        if not _may(request, post, kind, who):
+        if not _may_move(request, post, kind, from_status, to_status):
             raise forbidden()
         if to_status in (S.PUBLISHED, S.PENDING_MODERATION):
             check_post_complete(post, kind)
@@ -127,6 +139,45 @@ def move(request, post_id, *, to_status: str, note: str = "") -> PostStateChange
     return change
 
 
+#: ``PostResponse.status_reason``: why the post is in its status now.
+STATUS_REASONS = ("declined", "returned", "taken_down", "withdrawn", "blocked")
+
+
+def last_status_moves(posts) -> dict:
+    """``{post_id: PostStateChange}``: the latest publication move of each
+    post, in one query."""
+    ids = [p.pk for p in posts]
+    out: dict = {}
+    if not ids:
+        return out
+    rows = PostStateChange.objects.filter(post_id__in=ids, axis=HistoryAxis.STATUS).order_by("post_id", "-id")
+    for row in rows:
+        out.setdefault(row.post_id, row)
+    return out
+
+
+def status_reason(post, change) -> str | None:
+    """Why ``post`` sits in its status, from the move that put it there:
+    ``declined`` (a submission refused by a publisher), ``returned`` (sent
+    back to draft by a publisher), ``taken_down`` (a live post unpublished
+    by a publisher), ``withdrawn`` (the author took it back), ``blocked``
+    (a moderation verdict); ``None`` for every other status or move."""
+    if change is None or change.to_state != post.status:
+        return None
+    if post.status == S.BLOCKED:
+        return "blocked"
+    by_author = bool(change.actor_id) and change.actor_id == str(post.author_id)
+    move = (change.from_state, change.to_state)
+    if by_author and move in ((S.PUBLISHED, S.UNPUBLISHED), (S.PENDING_MODERATION, S.DRAFT),
+                              (S.PENDING_MODERATION, S.UNPUBLISHED)):
+        return "withdrawn"
+    if not change.actor_id or by_author:
+        return None
+    return {(S.PENDING_MODERATION, S.UNPUBLISHED): "declined",
+            (S.PENDING_MODERATION, S.DRAFT): "returned",
+            (S.PUBLISHED, S.UNPUBLISHED): "taken_down"}.get(move)
+
+
 def _status_before_block(post) -> str:
     """The status a blocked post had when it was blocked (``published``
     for a row with no recorded block)."""
@@ -158,4 +209,5 @@ def set_status(post_id, status: str) -> Post | None:
     return post
 
 
-__all__ = ["MOVES", "allowed_statuses", "move", "set_status"]
+__all__ = ["MOVES", "STATUS_REASONS", "allowed_statuses", "last_status_moves", "move", "set_status",
+           "status_reason"]

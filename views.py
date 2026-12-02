@@ -14,6 +14,7 @@ from stapel_core.flows import flow_step
 
 from .errors import ERR_400_AUDIENCE_NOT_ALLOWED
 from .flows import PUBLISH, TRACK
+from .hooks import HookRefused
 from .presenters import (
     get_assignment_presenter,
     get_kind_presenter,
@@ -151,6 +152,9 @@ class _PostsView(StapelAPIView):
     def handle_exception(self, exc):
         if isinstance(exc, PostsError):
             return StapelErrorResponse(exc.status, exc.key, exc.params)
+        if isinstance(exc, HookRefused):
+            status = int(exc.status) if 400 <= int(exc.status) < 500 else 400
+            return StapelErrorResponse(status, exc.error_key, exc.params or None)
         return super().handle_exception(exc)
 
     def _post_response(self, request, post, *, status=200, **present):
@@ -204,6 +208,7 @@ class PostsView(_PostsView):
             category=data.get("category") or "", audience_keys=data.get("audience") or [],
             expires_at=data.get("expires_at"), important=bool(data.get("important")),
             client_key=data.get("client_key") or "", status=data.get("status") or "published",
+            extra=data.get("extra"),
         )
         return self._post_response(request, post, status=201 if created else 200, replayed=not created)
 

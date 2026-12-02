@@ -1,6 +1,6 @@
 # Errors — Русский
 
-`72` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
+`75` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
 
 | Код | Статус | Параметры | Действие | Текст |
 |---|---|---|---|---|
@@ -29,6 +29,9 @@
 | `error.400.posts_cover_not_an_image` | 400 | — | `fix_input` | Обложка должна быть одним из изображений поста |
 | `error.400.posts_empty_post` | 400 | — | `fix_input` | Посту нужен заголовок, текст или хотя бы одно изображение |
 | `error.400.posts_expires_in_past` | 400 | — | `fix_input` | Дата актуальности должна быть в будущем |
+| `error.400.posts_extra_not_allowed` | 400 | — | `fix_input` | Для такого поста дополнительные данные не принимаются |
+| `error.400.posts_extra_required` | 400 | — | `fix_input` | Для такого поста нужны дополнительные данные |
+| `error.400.posts_extra_too_large` | 400 | `max` | `fix_input` | Дополнительные данные больше {max} байт |
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | Это изображение не является корректной ссылкой на загрузку |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | У этого вида поста нет статуса, который можно изменить |
 | `error.400.posts_note_required` | 400 | — | `fix_input` | Укажите причину изменения |

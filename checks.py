@@ -11,6 +11,8 @@
 - E004  ``SCOPE_PROVIDER`` is not a ``ScopeProvider``.
 - E005 / W002  the shipped single-scope provider in a deployment that has
         workspaces (error) or a standalone one (warning).
+- E007  a kind's ``create_hook`` or ``extra_reader`` does not import or is
+        not callable.
 - E006  a kind with ``audience: True`` while ``AUDIENCE_RECIPIENTS`` is empty
         (every addressed write would answer 503).
 - W001  ``DISCUSSION_FUNCTION`` is not reachable here: discussions answer 503.
@@ -28,7 +30,7 @@ from .models import BODY_COLUMN_MAX_LENGTH
 @checks.register(checks.Tags.compatibility)
 def check_kinds(app_configs, **kwargs):
     from .conf import posts_settings
-    from .kinds import EDIT_POLICIES, READ_POLICIES, TITLE_POLICIES, kind_policies
+    from .kinds import AUTHOR_MOVE_POLICIES, EDIT_POLICIES, EXTRA_POLICIES, READ_POLICIES, TITLE_POLICIES, kind_policies
 
     lifecycles = dict(posts_settings.LIFECYCLES or {})
     findings = []
@@ -53,10 +55,36 @@ def check_kinds(app_configs, **kwargs):
             problems.append("category_required without categories")
         if policy.get("premoderation") and not policy.get("publish_capability"):
             problems.append("premoderation needs a publish_capability (who approves)")
+        for key in ("author_unpublish", "author_delete"):
+            if policy.get(key) not in AUTHOR_MOVE_POLICIES:
+                problems.append(f"{key} must be one of {AUTHOR_MOVE_POLICIES}")
+        if policy.get("extra") not in EXTRA_POLICIES:
+            problems.append(f"extra must be one of {EXTRA_POLICIES}")
+        elif policy.get("extra") != "none" and not policy.get("create_hook"):
+            problems.append("extra needs a create_hook (posts never stores it)")
         for problem in problems:
             findings.append(checks.Error(
                 f"STAPEL_POSTS['KINDS'][{name!r}]: {problem}.", id="stapel_posts.E001",
             ))
+    return findings
+
+
+@checks.register(checks.Tags.compatibility)
+def check_hooks(app_configs, **kwargs):
+    from .hooks import resolve
+    from .kinds import kind_policies
+
+    findings = []
+    for name, policy in kind_policies().items():
+        for key in ("create_hook", "extra_reader"):
+            try:
+                resolve(policy.get(key))
+            except (ImportError, TypeError, ValueError) as exc:
+                findings.append(checks.Error(
+                    f"STAPEL_POSTS['KINDS'][{name!r}][{key!r}] is unusable: {exc}.",
+                    hint="Point it at a callable (dotted path) or leave it empty.",
+                    id="stapel_posts.E007",
+                ))
     return findings
 
 

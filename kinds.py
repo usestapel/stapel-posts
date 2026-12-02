@@ -29,6 +29,10 @@ EDIT_POLICIES = ("always", "initial", "never")
 ACTOR_AUTHOR = "author"
 ACTOR_CAPABILITY_PREFIX = "capability:"
 NOTE_POLICIES = ("optional", "required")
+#: ``author_unpublish`` / ``author_delete``.
+AUTHOR_MOVE_POLICIES = ("always", "initial", "never")
+#: ``extra`` on create.
+EXTRA_POLICIES = ("none", "optional", "required")
 
 
 class UnknownKind(LookupError):
@@ -141,7 +145,20 @@ class Kind:
     audience: bool = False
     notify_important: str = ""
     notify_assigned: str = ""
+    author_unpublish: str = "always"
+    author_delete: str = "always"
+    extra: str = "none"
+    create_hook: object = ""
+    extra_reader: object = ""
     raw: dict = field(default_factory=dict, compare=False)
+
+    def author_may(self, policy: str, post) -> bool:
+        """``author_unpublish`` / ``author_delete`` for ``post`` now."""
+        if policy == "never":
+            return False
+        if policy == "initial" and self.lifecycle is not None:
+            return post.state == self.lifecycle.initial
+        return True
 
     def category_label(self, key: str) -> str:
         return str((self.categories.get(key) or {}).get("label") or "")
@@ -224,6 +241,11 @@ def get_kind(name: str) -> Kind:
         audience=bool(policy.get("audience", False)),
         notify_important=str(policy.get("notify_important") or ""),
         notify_assigned=str(policy.get("notify_assigned") or ""),
+        author_unpublish=str(policy.get("author_unpublish") or "always"),
+        author_delete=str(policy.get("author_delete") or "always"),
+        extra=str(policy.get("extra") or "none"),
+        create_hook=policy.get("create_hook") or "",
+        extra_reader=policy.get("extra_reader") or "",
         raw=policy,
     )
 
@@ -233,7 +255,7 @@ def kind_names() -> list[str]:
 
 
 __all__ = [
-    "ACTOR_AUTHOR", "ACTOR_CAPABILITY_PREFIX", "EDIT_POLICIES", "NOTE_POLICIES", "READ_POLICIES",
+    "ACTOR_AUTHOR", "ACTOR_CAPABILITY_PREFIX", "AUTHOR_MOVE_POLICIES", "EDIT_POLICIES", "EXTRA_POLICIES", "NOTE_POLICIES", "READ_POLICIES",
     "TITLE_POLICIES", "InvalidRule", "Kind", "Lifecycle", "Rule", "UnknownKind", "get_kind",
     "kind_names", "kind_policies", "lifecycle",
 ]

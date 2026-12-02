@@ -357,7 +357,7 @@ class TestKindsAndReplay:
 
         schema = json.loads((Path(__file__).resolve().parent.parent / "docs" / "schema.json").read_text())
         comps = schema["components"]["schemas"]
-        assert comps["KindResponse"]["properties"]["title"]["$ref"].endswith("/TitlePolicyEnum")
+        assert comps["KindResponse"]["properties"]["title"]["$ref"].endswith("/PresencePolicyEnum")
         assert comps["Transition"]["properties"]["note"]["allOf"][0]["$ref"].endswith("/NotePolicyEnum")
         assert set(comps["AttentionBucketEnum"]["enum"]) == {"overdue", "waiting", "open", "paused", "closed"}
         assert "stops_due" in comps["State"]["required"]

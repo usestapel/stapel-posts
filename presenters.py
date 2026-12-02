@@ -94,21 +94,34 @@ class PostPresenter:
             is_overdue,
             offered_moves,
         )
-        from .services.publication import allowed_statuses
+        from .hooks import read_extra
+        from .services.posts import may_delete
+        from .services.publication import allowed_statuses, last_status_moves, status_reason
 
         posts = list(posts)
         viewer = viewer_id(request)
         acts = may_act(request)
+        kinds = {}
+        for name in {p.kind for p in posts}:
+            try:
+                kinds[name] = get_kind(name)
+            except UnknownKind:
+                pass
+        extras = read_extra(posts, request, kinds)
+        editorial = [p for p in posts if p.kind in kinds and (
+            (viewer is not None and viewer == str(p.author_id))
+            or is_publisher(request, p.scope_key, kinds[p.kind]))]
+        last_moves = last_status_moves(editorial)
         now = timezone.now()
         cards = author_cards([p.author_id for p in posts] + [p.assignee_id for p in posts if p.assignee_id])
         images = image_objects(ref for p in posts for ref in (p.images or []))
         out = []
         for post in posts:
-            try:
-                kind = get_kind(post.kind)
-            except UnknownKind:
+            kind = kinds.get(post.kind)
+            if kind is None:
                 continue
             lc = kind.lifecycle
+            last = last_moves.get(post.pk)
             is_author = viewer is not None and viewer == str(post.author_id)
             moderator = may_moderate(request, post.scope_key, kind)
             editor = moderator or is_publisher(request, post.scope_key, kind)
@@ -135,7 +148,7 @@ class PostPresenter:
                     (is_author and author_may_edit(
                         post, kind, publishes_own=may_publish_own(request, post.scope_key, kind)))
                     or editor),
-                deletable=acts and post.status != ContentStatus.DELETED and (is_author or moderator),
+                deletable=may_delete(request, post, kind),
                 discussable=live and kind.discussion,
                 transitions=[_transition(lc, to, note) for to, note in moves],
                 category=_category(kind, post.category),
@@ -151,6 +164,9 @@ class PostPresenter:
                 updated_at=post.updated_at,
                 statuses=allowed_statuses(request, post, kind),
                 attention=attention_bucket(post, kind, now),
+                status_reason=status_reason(post, last),
+                status_note=(last.note if status_reason(post, last) else ""),
+                extra=extras.get(post.pk),
             ))
         return out
 
@@ -242,6 +258,7 @@ class KindPresenter:
                 can_write=may_write(request, scope_key, kind),
                 can_publish=may_publish_own(request, scope_key, kind) or is_publisher(request, scope_key, kind),
                 can_assign=may_assign(request, scope_key, kind),
+                extra=kind.extra,
             ))
         return out
 

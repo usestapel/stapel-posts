@@ -30,3 +30,4 @@ below. `WRITE_REQUIRES_ACCOUNT` is a CTO-facing config axis.
 | AUDIENCE_RECIPIENTS | env | comm Function {scope_key, keys, count_only} -> {count, unknown_keys, user_ids?}: validation, preview, important announcements; required by audience kinds (E006). | no | "" |
 | DUE_HOURS_FUNCTION | env | comm Function {scope_key, kind, lifecycle, due_hours} -> {due_hours}: per-scope due time; failure falls back to the lifecycle's. | no | "" |
 | MODERATION_TARGET_TYPE | env | stapel-moderation target type registered for posts when installed and undeclared; "" registers nothing. | no | posts_post |
+| EXTRA_MAX_BYTES | env | ceiling of a create request's opaque `extra` object (compact JSON bytes); larger is `error.400.posts_extra_too_large`. | no | 16384 |
