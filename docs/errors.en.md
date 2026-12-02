@@ -1,6 +1,6 @@
 # Errors — English
 
-`70` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
+`72` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
 
 | Code | Status | Params | Remediation | Text |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@
 | `error.406.not_acceptable` | 406 | — | `retry` | Not acceptable |
 | `error.408.request_timeout` | 408 | — | `retry` | Request timeout |
 | `error.409.conflict` | 409 | — | `fix_input` | Resource already exists |
+| `error.409.posts_not_assignable` | 409 | — | `fix_input` | Only a published post can be assigned |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | This post can no longer be edited |
 | `error.409.posts_state_conflict` | 409 | `state` | `retry` | The status has changed meanwhile; it is now {state} |
 | `error.409.posts_status_move_not_allowed` | 409 | `from_status`, `to_status` | `fix_input` | The publication cannot change from {from_status} to {to_status} |
@@ -72,5 +73,6 @@
 | `error.500.internal` | 500 | — | `contact_support` | Something went wrong |
 | `error.503.mandate_unavailable` | 503 | — | `retry` | Cannot verify workspace mandate right now |
 | `error.503.posts_assignee_unverifiable` | 503 | — | `wait_and_retry` | The assignee cannot be checked right now; try again shortly |
+| `error.503.posts_assignees_unavailable` | 503 | — | `contact_support` | The list of people who can be assigned is not available here |
 | `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Recipients cannot be checked right now; try again shortly |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | Discussion is temporarily unavailable; try again shortly |

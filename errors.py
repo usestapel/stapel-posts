@@ -32,6 +32,8 @@ ERR_409_STATUS_MOVE_NOT_ALLOWED = "error.409.posts_status_move_not_allowed"
 ERR_409_STATE_CONFLICT = "error.409.posts_state_conflict"
 ERR_503_AUDIENCE_UNAVAILABLE = "error.503.posts_audience_unavailable"
 ERR_503_ASSIGNEE_UNVERIFIABLE = "error.503.posts_assignee_unverifiable"
+ERR_409_NOT_ASSIGNABLE = "error.409.posts_not_assignable"
+ERR_503_ASSIGNEES_UNAVAILABLE = "error.503.posts_assignees_unavailable"
 
 STAPEL_POSTS_ERRORS = {
     ERR_400_IMAGE_REF_INVALID: "This image is not a valid upload reference",
@@ -61,6 +63,8 @@ STAPEL_POSTS_ERRORS = {
     ERR_409_STATE_CONFLICT: "The status has changed meanwhile; it is now {state}",
     ERR_503_AUDIENCE_UNAVAILABLE: "Recipients cannot be checked right now; try again shortly",
     ERR_503_ASSIGNEE_UNVERIFIABLE: "The assignee cannot be checked right now; try again shortly",
+    ERR_409_NOT_ASSIGNABLE: "Only a published post can be assigned",
+    ERR_503_ASSIGNEES_UNAVAILABLE: "The list of people who can be assigned is not available here",
 }
 
 #: Explicit remediation where the status heuristic would mislead.
@@ -69,6 +73,7 @@ STAPEL_POSTS_REMEDIATION = {
     ERR_503_DISCUSSION_UNAVAILABLE: "wait_and_retry",
     ERR_503_AUDIENCE_UNAVAILABLE: "wait_and_retry",
     ERR_503_ASSIGNEE_UNVERIFIABLE: "wait_and_retry",
+    ERR_503_ASSIGNEES_UNAVAILABLE: "contact_support",
     ERR_409_STATE_CONFLICT: "retry",
 }
 

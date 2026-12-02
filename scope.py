@@ -2,7 +2,8 @@
 
 The module is scope-agnostic: ``Post.scope_key`` is an opaque string the
 host owns. A ``ScopeProvider`` (dotted path in
-``STAPEL_POSTS["SCOPE_PROVIDER"]``) answers three questions. Each answers
+``STAPEL_POSTS["SCOPE_PROVIDER"]``) answers three questions, and optionally
+two about other members (``member_holds``, ``members_holding``). Each answers
 False for "no" and raises ``MandateUnavailable`` (503) for "could not find
 out" — admitting on a failed lookup is how such a seam ends up open.
 """
@@ -32,6 +33,15 @@ class ScopeProvider:
         ``scope_key``? Asked when a post is assigned to someone. Optional:
         a provider that does not answer makes assignment answer 503
         ``posts_assignee_unverifiable`` (and system check W003 says so)."""
+        raise NotImplementedError
+
+    def members_holding(self, scope_key: str, capability: str, limit: int) -> list[str]:
+        """Up to ``limit`` ids of members of ``scope_key`` holding
+        ``capability`` — the people a post may be assigned to, in the order
+        a picker shows them. Every id must pass ``member_holds`` and belong
+        to ``scope_key`` only (it is shown to the caller). Optional: without
+        it ``GET posts/<id>/assignees/`` answers 503
+        ``posts_assignees_unavailable`` (system check W004)."""
         raise NotImplementedError
 
 
@@ -69,6 +79,20 @@ class DefaultScopeProvider(MandateScopeMixin, ScopeProvider):
         if user is None:
             return False
         return self.mandate_admits(SimpleNamespace(user=user))
+
+    def members_holding(self, scope_key: str, capability: str, limit: int) -> list[str]:
+        """Active accounts ``member_holds`` admits, by primary key."""
+        from types import SimpleNamespace
+
+        from django.contrib.auth import get_user_model
+
+        out: list[str] = []
+        for user in get_user_model().objects.filter(is_active=True).order_by("pk").iterator(chunk_size=200):
+            if self.mandate_admits(SimpleNamespace(user=user)):
+                out.append(str(user.pk))
+                if len(out) >= limit:
+                    break
+        return out
 
 
 def get_scope_provider() -> ScopeProvider:

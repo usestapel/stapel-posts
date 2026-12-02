@@ -79,6 +79,10 @@
     "hash": "dba8fb4c58ba2fa2",
     "text": "Publicación no encontrada"
   },
+  "error.409.posts_not_assignable": {
+    "hash": "5097a8f673d2b1df",
+    "text": "Solo se puede asignar una publicación ya publicada"
+  },
   "error.409.posts_not_editable": {
     "hash": "2803415a95b021e1",
     "text": "Esta publicación ya no se puede editar"
@@ -98,6 +102,10 @@
   "error.503.posts_assignee_unverifiable": {
     "hash": "fab23572d597118f",
     "text": "Ahora no se puede comprobar el responsable; inténtalo en breve"
+  },
+  "error.503.posts_assignees_unavailable": {
+    "hash": "fa0a72925933393c",
+    "text": "La lista de personas asignables no está disponible aquí"
   },
   "error.503.posts_audience_unavailable": {
     "hash": "5b846a85f3d9f63b",

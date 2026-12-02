@@ -21,12 +21,14 @@ from .presenters import (
     get_state_change_presenter,
 )
 from .serializers import (
+    AssigneeCandidatesResponseSerializer,
     AssignmentResponseSerializer,
     AssignRequestSerializer,
     AudiencePreviewResponseSerializer,
     DiscussionResponseSerializer,
     KindResponseSerializer,
     PostCreateRequestSerializer,
+    PostCreateResponseSerializer,
     PostPageSerializer,
     PostResponseSerializer,
     PostUpdateRequestSerializer,
@@ -151,8 +153,8 @@ class _PostsView(StapelAPIView):
             return StapelErrorResponse(exc.status, exc.key, exc.params)
         return super().handle_exception(exc)
 
-    def _post_response(self, request, post, *, status=200):
-        dto = get_post_presenter()().present(post, request)
+    def _post_response(self, request, post, *, status=200, **present):
+        dto = get_post_presenter()().present(post, request, **present)
         return self.serialized_response(dto, status=status)
 
 
@@ -161,7 +163,7 @@ class PostsView(_PostsView):
     """The posts of the caller's scope; publish one."""
 
     request_serializer_class = PostCreateRequestSerializer
-    response_serializer_class = PostResponseSerializer
+    response_serializer_class = PostCreateResponseSerializer
 
     @extend_schema(operation_id="posts_list", parameters=_LIST_PARAMETERS,
                    responses={200: PostPageSerializer})
@@ -192,7 +194,7 @@ class PostsView(_PostsView):
         return paginator.get_paginated_response(PostResponseSerializer(dtos, many=True).data)
 
     @extend_schema(operation_id="posts_create", request=PostCreateRequestSerializer,
-                   responses={201: PostResponseSerializer, 200: PostResponseSerializer})
+                   responses={201: PostCreateResponseSerializer, 200: PostCreateResponseSerializer})
     @flow_step(PUBLISH, order=5, note="Publish a post, keep a draft or submit it for moderation")
     def post(self, request):
         data = self.validated_request_data(request)
@@ -203,7 +205,7 @@ class PostsView(_PostsView):
             expires_at=data.get("expires_at"), important=bool(data.get("important")),
             client_key=data.get("client_key") or "", status=data.get("status") or "published",
         )
-        return self._post_response(request, post, status=201 if created else 200)
+        return self._post_response(request, post, status=201 if created else 200, replayed=not created)
 
 
 @extend_schema(tags=TAGS)
@@ -304,6 +306,30 @@ class PostAssignmentsView(_PostsView):
     def get(self, request, post_id):
         rows = assignment_service.assignments(request, post_id)
         return self.serialized_response(get_assignment_presenter()().present_many(rows), many=True)
+
+
+@extend_schema(tags=TAGS)
+class PostAssigneesView(_PostsView):
+    """Who THIS caller may assign the post to (for an assignee picker)."""
+
+    response_serializer_class = AssigneeCandidatesResponseSerializer
+
+    @extend_schema(
+        operation_id="posts_assignees_retrieve",
+        parameters=[OpenApiParameter(
+            "limit", int, OpenApiParameter.QUERY, required=False,
+            description=f"At most this many users, default {assignment_service.CANDIDATES_DEFAULT_LIMIT}, "
+                        f"max {assignment_service.CANDIDATES_MAX_LIMIT}; has_more says whether more exist.")],
+        responses={200: AssigneeCandidatesResponseSerializer},
+    )
+    @flow_step(TRACK, order=8, note="List who the request can be assigned to")
+    def get(self, request, post_id):
+        try:
+            limit = int(request.query_params.get("limit") or assignment_service.CANDIDATES_DEFAULT_LIMIT)
+        except (TypeError, ValueError):
+            limit = assignment_service.CANDIDATES_DEFAULT_LIMIT
+        ids, has_more = assignment_service.candidates(request, post_id, limit=limit)
+        return self.serialized_response(get_assignment_presenter()().present_candidates(ids, has_more))
 
 
 @extend_schema(tags=TAGS)

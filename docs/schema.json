@@ -205,7 +205,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PostResponse"
+                  "$ref": "#/components/schemas/PostCreateResponse"
                 }
               }
             },
@@ -215,7 +215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PostResponse"
+                  "$ref": "#/components/schemas/PostCreateResponse"
                 }
               }
             },
@@ -388,6 +388,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/assignees/": {
+      "get": {
+        "operationId": "posts_assignees_retrieve",
+        "description": "Who THIS caller may assign the post to (for an assignee picker).\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "At most this many users, default 50, max 200; has_more says whether more exist."
+          },
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssigneeCandidatesResponse"
                 }
               }
             },
@@ -728,6 +772,25 @@
           "assignee_id"
         ]
       },
+      "AssigneeCandidatesResponse": {
+        "type": "object",
+        "description": "Users the caller may assign the post to (``assignee_capability`` holders of its scope).",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorCard"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_more",
+          "items"
+        ]
+      },
       "AssignmentResponse": {
         "type": "object",
         "properties": {
@@ -781,6 +844,17 @@
           "note",
           "previous_assignee_id"
         ]
+      },
+      "AttentionBucketEnum": {
+        "enum": [
+          "overdue",
+          "waiting",
+          "open",
+          "paused",
+          "closed"
+        ],
+        "type": "string",
+        "description": "* `overdue` - overdue\n* `waiting` - waiting\n* `open` - open\n* `paused` - paused\n* `closed` - closed"
       },
       "AudiencePreviewResponse": {
         "type": "object",
@@ -997,8 +1071,7 @@
             "maxLength": 32
           },
           "title": {
-            "type": "string",
-            "maxLength": 16
+            "$ref": "#/components/schemas/TitlePolicyEnum"
           },
           "categories": {
             "type": "array",
@@ -1076,6 +1149,19 @@
           "initial",
           "name",
           "states"
+        ]
+      },
+      "NotePolicyEnum": {
+        "enum": [
+          "optional",
+          "required"
+        ],
+        "type": "string",
+        "description": "* `optional` - optional\n* `required` - required"
+      },
+      "NullEnum": {
+        "enum": [
+          null
         ]
       },
       "PatchedPostUpdateRequest": {
@@ -1191,6 +1277,221 @@
         },
         "required": [
           "kind"
+        ]
+      },
+      "PostCreateResponse": {
+        "type": "object",
+        "description": "The created post; a replayed ``client_key`` answers 200 with the first one.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "scope_key": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "author_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "author": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageObject"
+            }
+          },
+          "cover": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageObject"
+              }
+            ],
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/ContentStatusEnum"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/State"
+              }
+            ],
+            "nullable": true
+          },
+          "state_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "discussable": {
+            "type": "boolean"
+          },
+          "transitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transition"
+            },
+            "description": "Lifecycle moves THIS caller may take now (only on a published post); exactly what POST transition/ accepts from them."
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentStatusEnum"
+            },
+            "description": "Publication statuses THIS caller may move the post to; exactly what POST publication/ accepts from them. A publication note is always optional."
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              }
+            ],
+            "nullable": true
+          },
+          "audience": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "important": {
+            "type": "boolean"
+          },
+          "scope_seq": {
+            "type": "integer",
+            "nullable": true
+          },
+          "assignee_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "assignee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthorCard"
+              }
+            ],
+            "nullable": true
+          },
+          "assignable": {
+            "type": "boolean",
+            "description": "THIS caller may POST assign/ and GET assignees/ (lifecycle, published, assign right)."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attention": {
+            "nullable": true,
+            "description": "The bucket of ordering=attention: overdue | waiting (for pickup: initial state or unassigned) | open | paused (a stops_due state) | closed (terminal). Null without a lifecycle.\n\n* `overdue` - overdue\n* `waiting` - waiting\n* `open` - open\n* `paused` - paused\n* `closed` - closed",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttentionBucketEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when client_key matched an earlier create: nothing was created (HTTP 200)."
+          }
+        },
+        "required": [
+          "assignable",
+          "assignee",
+          "assignee_id",
+          "attention",
+          "audience",
+          "author",
+          "author_id",
+          "body",
+          "category",
+          "cover",
+          "created_at",
+          "deletable",
+          "discussable",
+          "due_at",
+          "editable",
+          "edited_at",
+          "expired",
+          "expires_at",
+          "id",
+          "images",
+          "important",
+          "kind",
+          "overdue",
+          "published_at",
+          "replayed",
+          "scope_key",
+          "scope_seq",
+          "state",
+          "state_changed_at",
+          "status",
+          "statuses",
+          "title",
+          "transitions",
+          "updated_at"
         ]
       },
       "PostPage": {
@@ -1323,14 +1624,16 @@
           "transitions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/State"
-            }
+              "$ref": "#/components/schemas/Transition"
+            },
+            "description": "Lifecycle moves THIS caller may take now (only on a published post); exactly what POST transition/ accepts from them."
           },
           "statuses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContentStatusEnum"
-            }
+            },
+            "description": "Publication statuses THIS caller may move the post to; exactly what POST publication/ accepts from them. A publication note is always optional."
           },
           "category": {
             "allOf": [
@@ -1381,17 +1684,31 @@
             "nullable": true
           },
           "assignable": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "THIS caller may POST assign/ and GET assignees/ (lifecycle, published, assign right)."
           },
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "attention": {
+            "nullable": true,
+            "description": "The bucket of ordering=attention: overdue | waiting (for pickup: initial state or unassigned) | open | paused (a stops_due state) | closed (terminal). Null without a lifecycle.\n\n* `overdue` - overdue\n* `waiting` - waiting\n* `open` - open\n* `paused` - paused\n* `closed` - closed",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttentionBucketEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
           }
         },
         "required": [
           "assignable",
           "assignee",
           "assignee_id",
+          "attention",
           "audience",
           "author",
           "author_id",
@@ -1452,11 +1769,16 @@
           },
           "terminal": {
             "type": "boolean"
+          },
+          "stops_due": {
+            "type": "boolean",
+            "description": "Waiting on someone the due time does not measure: never overdue (terminal states too)."
           }
         },
         "required": [
           "label",
           "name",
+          "stops_due",
           "terminal"
         ]
       },
@@ -1510,6 +1832,51 @@
           "id",
           "note",
           "to_state"
+        ]
+      },
+      "TitlePolicyEnum": {
+        "enum": [
+          "required",
+          "optional",
+          "none"
+        ],
+        "type": "string",
+        "description": "* `required` - required\n* `optional` - optional\n* `none` - none"
+      },
+      "Transition": {
+        "type": "object",
+        "description": "A lifecycle move the caller may take now: the target state and its note policy.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "terminal": {
+            "type": "boolean"
+          },
+          "stops_due": {
+            "type": "boolean",
+            "description": "Waiting on someone the due time does not measure: never overdue (terminal states too)."
+          },
+          "note": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotePolicyEnum"
+              }
+            ],
+            "description": "required: POST transition/ without a note answers 400 posts_note_required; optional: a note may be sent.\n\n* `optional` - optional\n* `required` - required"
+          }
+        },
+        "required": [
+          "label",
+          "name",
+          "note",
+          "stops_due",
+          "terminal"
         ]
       },
       "TransitionRequest": {

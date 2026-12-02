@@ -22,11 +22,22 @@ class AuthorCardDTO:
 
 @dataclass
 class StateDTO:
-    """A lifecycle state: machine name and its i18n label key."""
+    """A lifecycle state: machine name, its i18n label key, whether it is
+    terminal and whether it stops the due clock (``stops_due``: waiting on
+    someone the due time does not measure; a terminal state stops it too)."""
 
     name: str
     label: str
     terminal: bool
+    stops_due: bool = False
+
+
+@dataclass
+class TransitionDTO(StateDTO):
+    """A lifecycle move THIS viewer may take now: the target state plus its
+    note policy (``required`` or ``optional``)."""
+
+    note: str = "optional"
 
 
 @dataclass
@@ -42,9 +53,11 @@ class PostDTO:
     """A post as its viewer sees it.
 
     ``state`` is null for a kind without a lifecycle. ``transitions`` lists
-    the states THIS viewer may move the post to (empty when they may not
-    move it); ``statuses`` the publication statuses they may move it to.
-    ``cover`` is the chosen main image, or null.
+    the states THIS viewer may move the post to, each with its note policy
+    (empty when they may not move it); ``statuses`` the publication
+    statuses they may move it to. ``attention`` is the server's "needs
+    attention" bucket (null without a lifecycle). ``cover`` is the chosen
+    main image, or null. ``replayed`` is only rendered by create.
     """
 
     id: int
@@ -66,7 +79,7 @@ class PostDTO:
     editable: bool
     deletable: bool
     discussable: bool
-    transitions: list[StateDTO] = field(default_factory=list)
+    transitions: list[TransitionDTO] = field(default_factory=list)
     category: Optional[CategoryDTO] = None
     audience: list[str] = field(default_factory=list)
     published_at: Optional[datetime.datetime] = None
@@ -79,6 +92,8 @@ class PostDTO:
     assignable: bool = False
     updated_at: Optional[datetime.datetime] = None
     statuses: list[str] = field(default_factory=list)
+    attention: Optional[str] = None
+    replayed: bool = False
 
 
 @dataclass
@@ -107,6 +122,14 @@ class AssignmentDTO:
     actor: Optional[AuthorCardDTO]
     note: str
     created_at: datetime.datetime
+
+
+@dataclass
+class AssigneeCandidatesDTO:
+    """Users THIS viewer may assign a post to, as cards."""
+
+    items: list[AuthorCardDTO]
+    has_more: bool
 
 
 @dataclass

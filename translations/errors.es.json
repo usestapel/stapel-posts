@@ -19,11 +19,13 @@
   "error.403.posts_forbidden": "No puedes hacer esto aquí",
   "error.403.posts_write_requires_account": "Inicia sesión para publicar",
   "error.404.posts_post_not_found": "Publicación no encontrada",
+  "error.409.posts_not_assignable": "Solo se puede asignar una publicación ya publicada",
   "error.409.posts_not_editable": "Esta publicación ya no se puede editar",
   "error.409.posts_state_conflict": "El estado ha cambiado entretanto; ahora es {state}",
   "error.409.posts_status_move_not_allowed": "La publicación no puede pasar de {from_status} a {to_status}",
   "error.409.posts_transition_not_allowed": "El estado no puede pasar de {from_state} a {to_state}",
   "error.503.posts_assignee_unverifiable": "Ahora no se puede comprobar el responsable; inténtalo en breve",
+  "error.503.posts_assignees_unavailable": "La lista de personas asignables no está disponible aquí",
   "error.503.posts_audience_unavailable": "Ahora no se pueden comprobar los destinatarios; inténtalo en breve",
   "error.503.posts_discussion_unavailable": "El debate no está disponible por el momento; inténtalo de nuevo en breve"
 }

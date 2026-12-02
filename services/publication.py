@@ -61,7 +61,12 @@ def _applies(kind, from_status: str, to_status: str) -> bool:
 
 
 def allowed_statuses(request, post, kind) -> list[str]:
-    """Statuses THIS caller may move ``post`` to."""
+    """Statuses THIS caller may move ``post`` to — what :func:`move`
+    accepts from them (a publication note is always optional)."""
+    from .access import may_act
+
+    if not may_act(request):
+        return []
     return [
         to for (src, to), who in MOVES.items()
         if src == post.status and _applies(kind, src, to) and _may(request, post, kind, who)

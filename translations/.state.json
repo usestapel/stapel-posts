@@ -80,6 +80,10 @@
       "hash": "dba8fb4c58ba2fa2",
       "origin": "llm"
     },
+    "error.409.posts_not_assignable": {
+      "hash": "5097a8f673d2b1df",
+      "origin": "llm"
+    },
     "error.409.posts_not_editable": {
       "hash": "2803415a95b021e1",
       "origin": "llm"
@@ -98,6 +102,10 @@
     },
     "error.503.posts_assignee_unverifiable": {
       "hash": "fab23572d597118f",
+      "origin": "llm"
+    },
+    "error.503.posts_assignees_unavailable": {
+      "hash": "fa0a72925933393c",
       "origin": "llm"
     },
     "error.503.posts_audience_unavailable": {
@@ -190,6 +198,10 @@
       "hash": "dba8fb4c58ba2fa2",
       "origin": "llm"
     },
+    "error.409.posts_not_assignable": {
+      "hash": "5097a8f673d2b1df",
+      "origin": "llm"
+    },
     "error.409.posts_not_editable": {
       "hash": "2803415a95b021e1",
       "origin": "llm"
@@ -208,6 +220,10 @@
     },
     "error.503.posts_assignee_unverifiable": {
       "hash": "fab23572d597118f",
+      "origin": "llm"
+    },
+    "error.503.posts_assignees_unavailable": {
+      "hash": "fa0a72925933393c",
       "origin": "llm"
     },
     "error.503.posts_audience_unavailable": {

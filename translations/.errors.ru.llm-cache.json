@@ -79,6 +79,10 @@
     "hash": "dba8fb4c58ba2fa2",
     "text": "Пост не найден"
   },
+  "error.409.posts_not_assignable": {
+    "hash": "5097a8f673d2b1df",
+    "text": "Назначить исполнителя можно только опубликованному посту"
+  },
   "error.409.posts_not_editable": {
     "hash": "2803415a95b021e1",
     "text": "Этот пост больше нельзя редактировать"
@@ -98,6 +102,10 @@
   "error.503.posts_assignee_unverifiable": {
     "hash": "fab23572d597118f",
     "text": "Сейчас нельзя проверить исполнителя, попробуйте чуть позже"
+  },
+  "error.503.posts_assignees_unavailable": {
+    "hash": "fa0a72925933393c",
+    "text": "Список тех, кого можно назначить, здесь недоступен"
   },
   "error.503.posts_audience_unavailable": {
     "hash": "5b846a85f3d9f63b",

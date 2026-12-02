@@ -467,6 +467,14 @@
     "owner": "stapel_core"
   },
   {
+    "code": "error.409.posts_not_assignable",
+    "status": 409,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "Only a published post can be assigned",
+    "owner": "stapel_posts"
+  },
+  {
     "code": "error.409.posts_not_editable",
     "status": 409,
     "params": [],
@@ -601,6 +609,14 @@
     "params": [],
     "remediation": "wait_and_retry",
     "en": "The assignee cannot be checked right now; try again shortly",
+    "owner": "stapel_posts"
+  },
+  {
+    "code": "error.503.posts_assignees_unavailable",
+    "status": 503,
+    "params": [],
+    "remediation": "contact_support",
+    "en": "The list of people who can be assigned is not available here",
     "owner": "stapel_posts"
   },
   {

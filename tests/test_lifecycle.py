@@ -40,7 +40,7 @@ def _file(client):
 def test_created_in_initial_state_with_history_and_due(appeals, user, client_for):
     appeals.add(user)
     body = _file(client_for(user))
-    assert body["state"] == {"name": "new", "label": "s.new", "terminal": False}
+    assert body["state"] == {"name": "new", "label": "s.new", "terminal": False, "stops_due": False}
     assert body["transitions"] == []
     post = Post.objects.get(pk=body["id"])
     assert post.due_at - post.created_at == datetime.timedelta(hours=72)

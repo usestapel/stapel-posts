@@ -24,13 +24,13 @@ pip install stapel-posts
 
 | Fact | Value |
 |---|---|
-| Version | `0.2.0` |
+| Version | `0.2.1` |
 | Python | `>=3.11` (3.11, 3.12, 3.13, 3.14) |
-| HTTP operations | 13 |
+| HTTP operations | 14 |
 | Config axes | 1 |
 | Usage surface | 6 |
 | Extension points | 9 |
-| Error codes | 70 |
+| Error codes | 72 |
 | Documented flows | 2 |
 | Fleet dependencies | [`stapel-cdn`](https://github.com/usestapel/stapel-cdn) (optional) · [`stapel-chat`](https://github.com/usestapel/stapel-chat) (optional) · [`stapel-core`](https://github.com/usestapel/stapel-core) · [`stapel-moderation`](https://github.com/usestapel/stapel-moderation) (optional) · [`stapel-notifications`](https://github.com/usestapel/stapel-notifications) (optional) · [`stapel-profiles`](https://github.com/usestapel/stapel-profiles) (optional) |
 
@@ -118,7 +118,8 @@ STAPEL_POSTS = {
   (≤ `MAX_BODY_LENGTH`), ordered `images` (opaque CDN refs), optional
   `cover`, `category`, `audience` (opaque keys; empty = the whole scope),
   `expires_at`, `important`, `scope_seq` (number within scope and kind),
-  `assignee_id`. A replayed `client_key` returns the post it created.
+  `assignee_id`. A replayed `client_key` returns the post it created
+  (HTTP 200, `replayed: true`).
 - **Publication** — `draft | pending_moderation | published | unpublished`,
   plus `blocked` (moderation) and `deleted`. `POST posts/<id>/publication/`
   moves it; `published_at` is the first publication and survives
@@ -131,15 +132,19 @@ STAPEL_POSTS = {
   move writes a `PostStateChange` row and emits `posts.post.state_changed`;
   `overdue` is derived (due passed, state neither terminal nor
   `stops_due`). Repeating a move is a no-op; a stale `from_state` is 409.
-- **Assignment** — `POST posts/<id>/assign/`; every change is an
+  A post offers the moves THIS caller may take with their note policy
+  (`transitions[].note`), its publication moves (`statuses`) and its
+  `attention` bucket — exactly what the server accepts.
+- **Assignment** — `GET posts/<id>/assignees/` lists who the caller may
+  assign; `POST posts/<id>/assign/` (published posts); every change is an
   append-only `PostAssignment` row and a `posts.post.assigned` event.
 - **Lists** — the reader's feed by default (published, not expired);
   filters `status`, `state`/`state__in`, `terminal`, `category`, `overdue`,
   `assignee`, `expired`, `q`; `ordering=attention` puts overdue, then
   waiting-for-pickup, then open, paused and closed posts.
 - **Scope** — the host's `SCOPE_PROVIDER` answers which scope a request is
-  in, whether the caller reads it, which capabilities they hold, and whether
-  an assignee holds one.
+  in, whether the caller reads it, which capabilities they hold, whether
+  an assignee holds one and who does.
 - **Discussion** — `POST posts/<id>/discussion/` asks
   `chat.open_subject_room` for THE room about the post; nothing is stored on
   the post.

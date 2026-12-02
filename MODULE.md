@@ -28,7 +28,8 @@
 - Reads and writes under `/posts/api/v1/`: `posts/` (list, create),
   `posts/kinds/`, `posts/audience/`, `posts/<id>/` (read, edit, delete),
   `posts/<id>/transition/`, `posts/<id>/publication/`,
-  `posts/<id>/assign/`, `posts/<id>/assignments/`, `posts/<id>/history/`,
+  `posts/<id>/assign/`, `posts/<id>/assignees/`, `posts/<id>/assignments/`,
+  `posts/<id>/history/`,
   `posts/<id>/discussion/`.
 - Facts `posts.*`, Functions `posts.subject_cards`, `posts.moderation_content`,
   the moderation target registration and takedown consumer (target type
@@ -120,11 +121,24 @@ migration — checks cannot see rows.
 `resolve(request) -> scope_key`, `can_read(request, scope_key)`,
 `has_capability(request, scope_key, capability)`, and optionally
 `member_holds(scope_key, user_id, capability)` (is an assignee eligible?
-without it assignment answers 503 and W003 warns). False is "no"; raise
+without it assignment answers 503 and W003 warns) and
+`members_holding(scope_key, capability, limit) -> [user_id]` (who may be
+assigned, for `GET posts/<id>/assignees/`; every id must pass
+`member_holds` and belong to that scope only; without it the picker answers
+503 `posts_assignees_unavailable` and W004 warns). The shipped provider
+lists active accounts its `member_holds` admits, by primary key. False is "no"; raise
 `MandateUnavailable` (503) for "could not find out". Answers are remembered
 per request (`services.access`). The shipped provider is single-scope
 (`""`) and grants capabilities to whoever holds a mandate: E005 when
 workspaces is installed, W002 when standalone.
+
+### Assignment (`services/assignment.py`)
+
+`POST posts/<id>/assign/` and `GET posts/<id>/assignees/?limit=` (default
+50, max 200; `{items: [AuthorCard], has_more}`) share one guard: a lifecycle
+(400 `posts_no_lifecycle`), the `assign_capability` (403), a visible post
+(404) that is published (409 `posts_not_assignable`). Candidates are the
+holders of `assignee_capability` in the post's scope.
 
 ### Discussion (`services/discussion.py`)
 
@@ -154,7 +168,17 @@ deciding, not this queue.
 `["STAPEL_POSTS_KIND_PRESENTER"]`. A page is presented with one cards
 call and one media call. A post carries `editable`, `deletable`,
 `discussable`, `assignable`, `transitions` (the states THIS viewer may move
-it to) and `statuses` (the publication statuses they may move it to).
+it to, each `{name, label, terminal, stops_due, note: optional|required}`)
+and `statuses` (the publication statuses they may move it to; a publication
+note is always optional), plus `attention` (`overdue | waiting | open |
+paused | closed`, the `ordering=attention` rank by name; null without a
+lifecycle). Every offered action is exactly what the server accepts from
+that caller: the write wall (`WRITE_REQUIRES_ACCOUNT`), the caller's rule or
+capability and the publication status (lifecycle moves and assignment only
+on a published post) — `tests/test_offered_actions.py` walks every move
+across actors and statuses. Create answers `PostCreateResponse` = the post +
+`replayed` (true on a `client_key` replay, HTTP 200). States everywhere
+carry `stops_due`.
 History rows on the `status` axis (publication moves and their notes) reach
 only the author, the kind's publishers and moderators.
 

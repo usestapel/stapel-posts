@@ -45,6 +45,7 @@ from .access import (
     can_see,
     forbidden,
     is_publisher,
+    may_act,
     may_follow,
     may_moderate,
     may_publish_own,
@@ -187,6 +188,30 @@ def _filter_overdue(qs: QuerySet, overdue: bool) -> QuerySet:
 
 #: "Needs attention first" ranks (see ``attention_rank``).
 RANK_OVERDUE, RANK_WAITING, RANK_OPEN, RANK_PAUSED, RANK_CLOSED = range(5)
+
+
+#: The rank's name on the wire (``PostResponse.attention``), by rank.
+ATTENTION_BUCKETS = ("overdue", "waiting", "open", "paused", "closed")
+
+
+def attention_bucket(post, kind: Kind, now: datetime.datetime | None = None) -> str | None:
+    """The :func:`attention_rank` of one post, by name; ``None`` for a kind
+    without a lifecycle. The SQL ``Case`` and this function are one rule —
+    a test holds them equal over every state."""
+    lc = kind.lifecycle
+    if lc is None:
+        return None
+    if lc.is_terminal(post.state):
+        rank = RANK_CLOSED
+    elif lc.stops_due(post.state):
+        rank = RANK_PAUSED
+    elif post.due_at is not None and post.due_at < (now or timezone.now()):
+        rank = RANK_OVERDUE
+    elif post.state == lc.initial or not post.assignee_id:
+        rank = RANK_WAITING
+    else:
+        rank = RANK_OPEN
+    return ATTENTION_BUCKETS[rank]
 
 
 def attention_rank(now: datetime.datetime) -> Case:
@@ -594,18 +619,32 @@ def transition(request, post_id, *, to_state: str, note: str = "",
     return change
 
 
+def offered_moves(request, post, kind: Kind) -> list[tuple[str, str]]:
+    """``[(to_state, note_policy)]`` THIS caller may take on ``post`` now —
+    exactly what :func:`transition` accepts: a published post, past the
+    write wall, by a rule the caller may follow. The note is ``required``
+    only when every rule the caller could take to that state requires one
+    (the check :func:`transition` makes)."""
+    lc = kind.lifecycle
+    if lc is None or post.status != ContentStatus.PUBLISHED or not may_act(request):
+        return []
+    mine: dict[str, list] = {}
+    for rule in lc.rules(post.state):
+        if rule.to != post.state and may_follow(request, post, kind, rule):
+            mine.setdefault(rule.to, []).append(rule)
+    return [(to, "required" if all(r.note == "required" for r in rules) else "optional")
+            for to, rules in mine.items()]
+
+
 def allowed_moves(request, post, kind: Kind) -> list[str]:
     """Lifecycle targets THIS caller may move ``post`` to."""
-    lc = kind.lifecycle
-    if lc is None or post.status != ContentStatus.PUBLISHED:
-        return []
-    return list(dict.fromkeys(r.to for r in lc.rules(post.state) if may_follow(request, post, kind, r)))
+    return [to for to, _ in offered_moves(request, post, kind)]
 
 
 __all__ = [
-    "CREATE_STATUSES", "EDITABLE_STATUSES", "EXPIRED_FILTERS", "IMAGE_REF", "ORDERINGS",
-    "allowed_moves", "attention_rank", "author_may_edit", "check_content", "check_post_complete",
-    "clean_images", "create_post", "delete_post", "due_hours_for", "get_visible", "history",
-    "is_expired", "is_overdue", "kind_or_400", "listing", "next_scope_seq", "transition",
-    "update_post",
+    "ATTENTION_BUCKETS", "CREATE_STATUSES", "EDITABLE_STATUSES", "EXPIRED_FILTERS", "IMAGE_REF",
+    "ORDERINGS", "allowed_moves", "attention_bucket", "attention_rank", "author_may_edit",
+    "check_content", "check_post_complete", "clean_images", "create_post", "delete_post",
+    "due_hours_for", "get_visible", "history", "is_expired", "is_overdue", "kind_or_400", "listing",
+    "next_scope_seq", "offered_moves", "transition", "update_post",
 ]

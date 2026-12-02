@@ -166,7 +166,7 @@ def test_checks_for_the_0_2_0_policy_keys(settings):
     assert _ids(c.check_audience(None)) == ["stapel_posts.E006"]
     lifecycle = c.check_lifecycles(None)
     assert _ids(lifecycle) == ["stapel_posts.E002"] and len(lifecycle) == 3
-    assert _ids(c.check_assignment(None)) == ["stapel_posts.W003"]
+    assert sorted(m.id for m in c.check_assignment(None)) == ["stapel_posts.W003", "stapel_posts.W004"]
 
 
 def test_seven_state_example_is_sound(settings):

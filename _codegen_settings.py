@@ -104,11 +104,16 @@ CODEGEN_SCHEMA_PATH_PREFIX = "/"
 def enum_name_overrides() -> dict:
     """Stable enum component names (stapel-schema-lint SCH004). Called after
     ``django.setup()``."""
+    from stapel_posts.kinds import NOTE_POLICIES, TITLE_POLICIES
     from stapel_posts.models import ContentStatus, HistoryAxis
     from stapel_posts.serializers import IMAGE_META_STATUSES
+    from stapel_posts.services.posts import ATTENTION_BUCKETS
 
     return {
         "ContentStatusEnum": ContentStatus,
         "HistoryAxisEnum": HistoryAxis,
         "ImageMetaStatusEnum": list(IMAGE_META_STATUSES),
+        "NotePolicyEnum": list(NOTE_POLICIES),
+        "TitlePolicyEnum": list(TITLE_POLICIES),
+        "AttentionBucketEnum": list(ATTENTION_BUCKETS),
     }

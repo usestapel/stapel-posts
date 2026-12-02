@@ -1,6 +1,6 @@
 # Errors — Español
 
-`70` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`72` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@
 | `error.406.not_acceptable` | 406 | — | `retry` | No aceptable |
 | `error.408.request_timeout` | 408 | — | `retry` | Tiempo de espera de la solicitud agotado |
 | `error.409.conflict` | 409 | — | `fix_input` | El recurso ya existe |
+| `error.409.posts_not_assignable` | 409 | — | `fix_input` | Solo se puede asignar una publicación ya publicada |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | Esta publicación ya no se puede editar |
 | `error.409.posts_state_conflict` | 409 | `state` | `retry` | El estado ha cambiado entretanto; ahora es {state} |
 | `error.409.posts_status_move_not_allowed` | 409 | `from_status`, `to_status` | `fix_input` | La publicación no puede pasar de {from_status} a {to_status} |
@@ -72,5 +73,6 @@
 | `error.500.internal` | 500 | — | `contact_support` | Algo salió mal |
 | `error.503.mandate_unavailable` | 503 | — | `retry` | No se puede verificar el mandato del espacio de trabajo |
 | `error.503.posts_assignee_unverifiable` | 503 | — | `wait_and_retry` | Ahora no se puede comprobar el responsable; inténtalo en breve |
+| `error.503.posts_assignees_unavailable` | 503 | — | `contact_support` | La lista de personas asignables no está disponible aquí |
 | `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Ahora no se pueden comprobar los destinatarios; inténtalo en breve |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | El debate no está disponible por el momento; inténtalo de nuevo en breve |

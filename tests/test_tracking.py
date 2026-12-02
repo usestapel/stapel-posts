@@ -57,6 +57,11 @@ class AssigningScope(SpaceScope):
     def member_holds(self, scope_key, user_id, capability):
         return scope_key == "ws-1" and (str(user_id), capability) in Space.capabilities
 
+    def members_holding(self, scope_key, capability, limit):
+        if scope_key != "ws-1":
+            return []
+        return sorted(u for u, cap in Space.capabilities if cap == capability)[:limit]
+
 
 @pytest.fixture
 def desk(settings, space):

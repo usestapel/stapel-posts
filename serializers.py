@@ -9,6 +9,8 @@ from rest_framework import serializers
 from stapel_core.media.drf import VariantMetaSerializer
 
 from . import models as m
+from .kinds import NOTE_POLICIES, TITLE_POLICIES
+from .services.posts import ATTENTION_BUCKETS
 
 IMAGE_META_STATUSES = ("ok", "partial", "missing")
 
@@ -43,6 +45,17 @@ class StateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=m.STATE_MAX_LENGTH)
     label = serializers.CharField(max_length=255, allow_blank=True)
     terminal = serializers.BooleanField()
+    stops_due = serializers.BooleanField(
+        help_text="Waiting on someone the due time does not measure: never overdue (terminal states too).")
+
+
+class TransitionSerializer(StateSerializer):
+    """A lifecycle move the caller may take now: the target state and its note policy."""
+
+    note = serializers.ChoiceField(
+        choices=NOTE_POLICIES,
+        help_text="required: POST transition/ without a note answers 400 posts_note_required; "
+                  "optional: a note may be sent.")
 
 
 class CategorySerializer(serializers.Serializer):
@@ -76,8 +89,14 @@ class PostResponseSerializer(serializers.Serializer):
     editable = serializers.BooleanField()
     deletable = serializers.BooleanField()
     discussable = serializers.BooleanField()
-    transitions = StateSerializer(many=True)
-    statuses = serializers.ListField(child=serializers.ChoiceField(choices=m.ContentStatus.choices))
+    transitions = TransitionSerializer(
+        many=True,
+        help_text="Lifecycle moves THIS caller may take now (only on a published post); exactly what "
+                  "POST transition/ accepts from them.")
+    statuses = serializers.ListField(
+        child=serializers.ChoiceField(choices=m.ContentStatus.choices),
+        help_text="Publication statuses THIS caller may move the post to; exactly what POST publication/ "
+                  "accepts from them. A publication note is always optional.")
     category = CategorySerializer(allow_null=True)
     audience = _audience_field()
     published_at = serializers.DateTimeField(allow_null=True)
@@ -87,8 +106,21 @@ class PostResponseSerializer(serializers.Serializer):
     scope_seq = serializers.IntegerField(allow_null=True)
     assignee_id = serializers.CharField(max_length=m.USER_ID_MAX_LENGTH, allow_blank=True)
     assignee = AuthorCardSerializer(allow_null=True)
-    assignable = serializers.BooleanField()
+    assignable = serializers.BooleanField(
+        help_text="THIS caller may POST assign/ and GET assignees/ (lifecycle, published, assign right).")
     updated_at = serializers.DateTimeField()
+    attention = serializers.ChoiceField(
+        choices=ATTENTION_BUCKETS, allow_null=True,
+        help_text="The bucket of ordering=attention: overdue | waiting (for pickup: initial state or "
+                  "unassigned) | open | paused (a stops_due state) | closed (terminal). Null without a "
+                  "lifecycle.")
+
+
+class PostCreateResponseSerializer(PostResponseSerializer):
+    """The created post; a replayed ``client_key`` answers 200 with the first one."""
+
+    replayed = serializers.BooleanField(
+        help_text="True when client_key matched an earlier create: nothing was created (HTTP 200).")
 
 
 class PostPageSerializer(serializers.Serializer):
@@ -168,6 +200,13 @@ class AssignmentResponseSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
+class AssigneeCandidatesResponseSerializer(serializers.Serializer):
+    """Users the caller may assign the post to (``assignee_capability`` holders of its scope)."""
+
+    items = AuthorCardSerializer(many=True)
+    has_more = serializers.BooleanField()
+
+
 class LifecycleSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=64)
     initial = serializers.CharField(max_length=m.STATE_MAX_LENGTH)
@@ -176,7 +215,7 @@ class LifecycleSerializer(serializers.Serializer):
 
 class KindResponseSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=m.KIND_MAX_LENGTH)
-    title = serializers.CharField(max_length=16)
+    title = serializers.ChoiceField(choices=TITLE_POLICIES)
     categories = CategorySerializer(many=True)
     category_required = serializers.BooleanField()
     drafts = serializers.BooleanField()

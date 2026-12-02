@@ -4,6 +4,39 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [0.2.1] - 2026-12-02
+
+Contract completeness for UI clients: everything a client needs to render
+the right controls is on the wire, and what a response offers is what the
+server accepts. Additive and backward compatible (pre-1.0 patch).
+
+- `PostResponse.transitions[]` items are now `Transition`: the `State`
+  fields plus `note` (`optional | required`, enum `NotePolicyEnum`) — the
+  policy the move enforces for this caller. Publication notes stay
+  optional (documented on `statuses`).
+- Offered actions are gated exactly like the writes: `transitions`,
+  `statuses`, `assignable`, `editable` and `deletable` are empty/false for
+  a caller the write wall refuses (`WRITE_REQUIRES_ACCOUNT`).
+  `tests/test_offered_actions.py` walks every lifecycle move, publication
+  move and assignment across actors and statuses.
+- `State` gained `stops_due` (everywhere: post state, transitions, history,
+  kinds' lifecycle states).
+- `PostResponse.attention`: `overdue | waiting | open | paused | closed`
+  (`AttentionBucketEnum`, null without a lifecycle) — the
+  `ordering=attention` rank by name, held equal to the SQL by a test.
+- `GET posts/<id>/assignees/?limit=` → `AssigneeCandidatesResponse
+  {items: [AuthorCard], has_more}`: who the caller may assign the post to.
+  New optional `ScopeProvider.members_holding(scope_key, capability, limit)`;
+  without it 503 `posts_assignees_unavailable` and system check W004. The
+  shipped provider implements it.
+- Assignment needs a published post: `POST posts/<id>/assign/` on any other
+  status answers 409 `posts_not_assignable` (it was accepted although
+  `assignable` said false and the assignee could not open the post).
+- Create answers `PostCreateResponse` = `PostResponse` + `replayed`
+  (true with HTTP 200 on a `client_key` replay).
+- `KindResponse.title` is typed `TitlePolicyEnum` (`required | optional |
+  none`).
+
 ## [0.2.0] - 2026-12-02
 
 Publication workflow, addressing and request tracking. Breaking (pre-1.0

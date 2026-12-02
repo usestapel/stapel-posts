@@ -12,6 +12,7 @@ from __future__ import annotations
 from stapel_core.django.swappable import declare_swap, get_presenter
 
 from .dto import (
+    AssigneeCandidatesDTO,
     AssignmentDTO,
     AuthorCardDTO,
     CategoryDTO,
@@ -20,6 +21,7 @@ from .dto import (
     PostDTO,
     StateChangeDTO,
     StateDTO,
+    TransitionDTO,
 )
 
 POST_PRESENTER_KEY = "STAPEL_POSTS_POST_PRESENTER"
@@ -47,7 +49,13 @@ def _card(cards: dict, user_id: str) -> AuthorCardDTO | None:
 def _state(lifecycle, name: str) -> StateDTO | None:
     if lifecycle is None or not name:
         return None
-    return StateDTO(name=name, label=lifecycle.label(name), terminal=lifecycle.is_terminal(name))
+    return StateDTO(name=name, label=lifecycle.label(name), terminal=lifecycle.is_terminal(name),
+                    stops_due=lifecycle.stops_due(name))
+
+
+def _transition(lifecycle, name: str, note: str) -> TransitionDTO:
+    return TransitionDTO(name=name, label=lifecycle.label(name), terminal=lifecycle.is_terminal(name),
+                         stops_due=lifecycle.stops_due(name), note=note)
 
 
 def _status(name: str) -> StateDTO | None:
@@ -65,21 +73,32 @@ def _category(kind, key: str) -> CategoryDTO | None:
 class PostPresenter:
     """Posts -> PostDTOs for one request's viewer."""
 
-    def present(self, post, request) -> PostDTO:
-        return self.present_many([post], request)[0]
+    def present(self, post, request, *, replayed: bool = False) -> PostDTO:
+        dto = self.present_many([post], request)[0]
+        dto.replayed = bool(replayed)
+        return dto
 
     def present_many(self, posts, request) -> list[PostDTO]:
         from django.utils import timezone
 
         from .kinds import UnknownKind, get_kind
         from .models import ContentStatus
-        from .services.access import is_publisher, may_assign, may_moderate, may_publish_own, viewer_id
+        from .services.access import is_publisher, may_act, may_moderate, may_publish_own, viewer_id
+        from .services.assignment import may_assign_post
         from .services.enrich import author_cards, image_objects
-        from .services.posts import EDITABLE_STATUSES, allowed_moves, author_may_edit, is_expired, is_overdue
+        from .services.posts import (
+            EDITABLE_STATUSES,
+            attention_bucket,
+            author_may_edit,
+            is_expired,
+            is_overdue,
+            offered_moves,
+        )
         from .services.publication import allowed_statuses
 
         posts = list(posts)
         viewer = viewer_id(request)
+        acts = may_act(request)
         now = timezone.now()
         cards = author_cards([p.author_id for p in posts] + [p.assignee_id for p in posts if p.assignee_id])
         images = image_objects(ref for p in posts for ref in (p.images or []))
@@ -94,7 +113,7 @@ class PostPresenter:
             moderator = may_moderate(request, post.scope_key, kind)
             editor = moderator or is_publisher(request, post.scope_key, kind)
             live = post.status == ContentStatus.PUBLISHED
-            moves = allowed_moves(request, post, kind)
+            moves = offered_moves(request, post, kind)
             out.append(PostDTO(
                 id=post.pk,
                 kind=post.kind,
@@ -112,13 +131,13 @@ class PostPresenter:
                 overdue=is_overdue(post, kind, now),
                 created_at=post.created_at,
                 edited_at=post.edited_at,
-                editable=post.status in EDITABLE_STATUSES and (
+                editable=acts and post.status in EDITABLE_STATUSES and (
                     (is_author and author_may_edit(
                         post, kind, publishes_own=may_publish_own(request, post.scope_key, kind)))
                     or editor),
-                deletable=post.status != ContentStatus.DELETED and (is_author or moderator),
+                deletable=acts and post.status != ContentStatus.DELETED and (is_author or moderator),
                 discussable=live and kind.discussion,
-                transitions=[_state(lc, s) for s in moves],
+                transitions=[_transition(lc, to, note) for to, note in moves],
                 category=_category(kind, post.category),
                 audience=list(post.audience or []),
                 published_at=post.published_at,
@@ -128,9 +147,10 @@ class PostPresenter:
                 scope_seq=post.scope_seq,
                 assignee_id=post.assignee_id,
                 assignee=_card(cards, post.assignee_id) if post.assignee_id else None,
-                assignable=bool(lc) and live and may_assign(request, post.scope_key, kind),
+                assignable=may_assign_post(request, post, kind),
                 updated_at=post.updated_at,
                 statuses=allowed_statuses(request, post, kind),
+                attention=attention_bucket(post, kind, now),
             ))
         return out
 
@@ -184,6 +204,18 @@ class AssignmentPresenter:
             )
             for r in rows
         ]
+
+    def present_candidates(self, user_ids, has_more: bool) -> AssigneeCandidatesDTO:
+        """Assignable user ids -> cards (an id without a profile keeps an
+        empty name), in the provider's order."""
+        from .services.enrich import author_cards
+
+        user_ids = [str(u) for u in user_ids]
+        cards = author_cards(user_ids)
+        return AssigneeCandidatesDTO(
+            items=[_card(cards, u) or AuthorCardDTO(user_id=u, display_name="", avatar=None) for u in user_ids],
+            has_more=bool(has_more),
+        )
 
 
 class KindPresenter:

@@ -16,6 +16,9 @@
 - W001  ``DISCUSSION_FUNCTION`` is not reachable here: discussions answer 503.
 - W003  the scope provider does not implement ``member_holds``: assigning a
         post answers 503 ``posts_assignee_unverifiable``.
+- W004  the scope provider does not implement ``members_holding``: the
+        assignee picker (``GET posts/<id>/assignees/``) answers 503
+        ``posts_assignees_unavailable``.
 """
 from django.core import checks
 
@@ -163,13 +166,23 @@ def check_assignment(app_configs, **kwargs):
     target = provider if isinstance(provider, type) else type(provider)
     if not (isinstance(target, type) and issubclass(target, ScopeProvider)):
         return []
-    if not posts_settings.LIFECYCLES or target.member_holds is not ScopeProvider.member_holds:
+    if not posts_settings.LIFECYCLES:
         return []
-    return [checks.Warning(
-        "STAPEL_POSTS['SCOPE_PROVIDER'] does not implement member_holds(scope_key, user_id, "
-        "capability): assigning a post will answer error.503.posts_assignee_unverifiable.",
-        id="stapel_posts.W003",
-    )]
+    findings = []
+    if target.member_holds is ScopeProvider.member_holds:
+        findings.append(checks.Warning(
+            "STAPEL_POSTS['SCOPE_PROVIDER'] does not implement member_holds(scope_key, user_id, "
+            "capability): assigning a post will answer error.503.posts_assignee_unverifiable.",
+            id="stapel_posts.W003",
+        ))
+    if target.members_holding is ScopeProvider.members_holding:
+        findings.append(checks.Warning(
+            "STAPEL_POSTS['SCOPE_PROVIDER'] does not implement members_holding(scope_key, "
+            "capability, limit): GET posts/<id>/assignees/ will answer "
+            "error.503.posts_assignees_unavailable and clients cannot offer assignees.",
+            id="stapel_posts.W004",
+        ))
+    return findings
 
 
 @checks.register(checks.Tags.compatibility)

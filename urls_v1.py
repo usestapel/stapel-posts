@@ -6,6 +6,7 @@ from django.urls import path
 from .views import (
     AudiencePreviewView,
     KindsView,
+    PostAssigneesView,
     PostAssignmentsView,
     PostAssignView,
     PostDetailView,
@@ -24,6 +25,7 @@ urlpatterns = [
     path("posts/<int:post_id>/transition/", PostTransitionView.as_view(), name="posts-transition"),
     path("posts/<int:post_id>/publication/", PostPublicationView.as_view(), name="posts-publication"),
     path("posts/<int:post_id>/assign/", PostAssignView.as_view(), name="posts-assign"),
+    path("posts/<int:post_id>/assignees/", PostAssigneesView.as_view(), name="posts-assignees"),
     path("posts/<int:post_id>/assignments/", PostAssignmentsView.as_view(), name="posts-assignments"),
     path("posts/<int:post_id>/history/", PostHistoryView.as_view(), name="posts-history"),
     path("posts/<int:post_id>/discussion/", PostDiscussionView.as_view(), name="posts-discussion"),

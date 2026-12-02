@@ -32,6 +32,8 @@ STABLE_COMPONENTS = {
     "AuthorCard", "ImageObject", "VariantMeta", "ContentStatusEnum", "ImageMetaStatusEnum",
     "Category", "HistoryAxisEnum", "PublicationRequest", "AssignRequest", "AssignmentResponse",
     "KindResponse", "Lifecycle", "AudiencePreviewResponse",
+    "PostCreateResponse", "Transition", "AssigneeCandidatesResponse", "NotePolicyEnum",
+    "TitlePolicyEnum", "AttentionBucketEnum", "NullEnum",
 }
 
 

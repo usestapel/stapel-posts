@@ -69,6 +69,8 @@ _MACHINE_RU = {
     "error.409.posts_state_conflict": "Статус уже изменился, сейчас он {state}",
     "error.503.posts_audience_unavailable": "Сейчас нельзя проверить получателей, попробуйте чуть позже",
     "error.503.posts_assignee_unverifiable": "Сейчас нельзя проверить исполнителя, попробуйте чуть позже",
+    "error.409.posts_not_assignable": "Назначить исполнителя можно только опубликованному посту",
+    "error.503.posts_assignees_unavailable": "Список тех, кого можно назначить, здесь недоступен",
 }
 
 _MACHINE_ES = {
@@ -99,6 +101,8 @@ _MACHINE_ES = {
     "error.409.posts_state_conflict": "El estado ha cambiado entretanto; ahora es {state}",
     "error.503.posts_audience_unavailable": "Ahora no se pueden comprobar los destinatarios; inténtalo en breve",
     "error.503.posts_assignee_unverifiable": "Ahora no se puede comprobar el responsable; inténtalo en breve",
+    "error.409.posts_not_assignable": "Solo se puede asignar una publicación ya publicada",
+    "error.503.posts_assignees_unavailable": "La lista de personas asignables no está disponible aquí",
 }
 
 _MACHINE = {"ru": _MACHINE_RU, "es": _MACHINE_ES}

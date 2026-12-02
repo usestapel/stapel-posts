@@ -1,6 +1,6 @@
 # Errors — Русский
 
-`70` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
+`72` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
 
 | Код | Статус | Параметры | Действие | Текст |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@
 | `error.406.not_acceptable` | 406 | — | `retry` | Недопустимый формат ответа |
 | `error.408.request_timeout` | 408 | — | `retry` | Время ожидания запроса истекло |
 | `error.409.conflict` | 409 | — | `fix_input` | Ресурс уже существует |
+| `error.409.posts_not_assignable` | 409 | — | `fix_input` | Назначить исполнителя можно только опубликованному посту |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | Этот пост больше нельзя редактировать |
 | `error.409.posts_state_conflict` | 409 | `state` | `retry` | Статус уже изменился, сейчас он {state} |
 | `error.409.posts_status_move_not_allowed` | 409 | `from_status`, `to_status` | `fix_input` | Публикацию нельзя перевести из {from_status} в {to_status} |
@@ -72,5 +73,6 @@
 | `error.500.internal` | 500 | — | `contact_support` | Что-то пошло не так |
 | `error.503.mandate_unavailable` | 503 | — | `retry` | Не удалось проверить доступ к рабочему пространству |
 | `error.503.posts_assignee_unverifiable` | 503 | — | `wait_and_retry` | Сейчас нельзя проверить исполнителя, попробуйте чуть позже |
+| `error.503.posts_assignees_unavailable` | 503 | — | `contact_support` | Список тех, кого можно назначить, здесь недоступен |
 | `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Сейчас нельзя проверить получателей, попробуйте чуть позже |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | Обсуждение временно недоступно, попробуйте чуть позже |

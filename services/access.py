@@ -30,6 +30,16 @@ def _has_account(user) -> bool:
     return IsNotAnonymousUser().has_permission(SimpleNamespace(user=user), None)
 
 
+def may_act(request) -> bool:
+    """Whether the caller passes the write wall at all (what
+    :func:`require_writer` enforces): every offered action is ANDed with it."""
+    from ..conf import posts_settings
+
+    if viewer_id(request) is None:
+        return False
+    return not posts_settings.WRITE_REQUIRES_ACCOUNT or _has_account(getattr(request, "user", None))
+
+
 def require_writer(request) -> str:
     """The guest wall, then the caller's id."""
     from ..conf import posts_settings
@@ -171,6 +181,6 @@ def not_found() -> PostsError:
 
 __all__ = [
     "STAGED_STATUSES", "bypasses_audience", "can_read_scope", "can_see", "forbidden", "holds",
-    "is_publisher", "may_assign", "may_follow", "may_moderate", "may_publish_own",
+    "is_publisher", "may_act", "may_assign", "may_follow", "may_moderate", "may_publish_own",
     "may_transition", "may_write", "not_found", "require_writer", "sees_all_of_kind", "viewer_id",
 ]

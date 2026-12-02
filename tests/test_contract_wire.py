@@ -143,6 +143,12 @@ def r_assignments(env):
     return [env.client.get(f"{V1}/posts/{post_id}/assignments/"), empty]
 
 
+def r_assignees(env):
+    post_id = _appeal(env)
+    return [env.client.get(f"{V1}/posts/{post_id}/assignees/"),
+            env.client.get(f"{V1}/posts/{post_id}/assignees/?limit=1")]
+
+
 def r_kinds(env):
     return [env.client.get(f"{V1}/posts/kinds/")]
 
@@ -182,6 +188,7 @@ RECIPES = {
     ("POST", "/posts/api/v1/posts/{post_id}/publication/", 200): r_publication,
     ("POST", "/posts/api/v1/posts/{post_id}/assign/", 200): r_assign,
     ("GET", "/posts/api/v1/posts/{post_id}/assignments/", 200): r_assignments,
+    ("GET", "/posts/api/v1/posts/{post_id}/assignees/", 200): r_assignees,
     ("GET", "/posts/api/v1/posts/kinds/", 200): r_kinds,
     ("GET", "/posts/api/v1/posts/audience/", 200): r_audience,
 }
