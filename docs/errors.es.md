@@ -1,6 +1,6 @@
 # Errors — Español
 
-`75` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`76` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@
 | `error.400.verification_invalid_factor` | 400 | — | `verify` | Este factor de verificación no está disponible |
 | `error.401.unauthorized` | 401 | — | `reauthenticate` | Se requiere autenticación |
 | `error.402.payment_required` | 402 | — | `retry` | Se requiere pago |
+| `error.403.delegation_scope` | 403 | — | `bug` | El acceso delegado no cubre esta solicitud |
 | `error.403.forbidden` | 403 | — | `retry` | No tienes permiso para realizar esta acción |
 | `error.403.network_blocked` | 403 | — | `contact_support` | No se permiten solicitudes desde esta red. |
 | `error.403.posts_forbidden` | 403 | — | `retry` | No puedes hacer esto aquí |

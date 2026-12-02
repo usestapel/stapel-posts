@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stapel-posts"
-version = "0.2.1"
+version = "0.2.2"
 description = "Short posts with optional status tracking for the Stapel framework"
 readme = "README.md"
 license = { text = "MIT" }
@@ -24,7 +24,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "stapel-core>=0.99.3,<1.0",
+    "stapel-core>=0.100.0,<1.0",
 ]
 
 [project.urls]

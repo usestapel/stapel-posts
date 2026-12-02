@@ -1,6 +1,6 @@
 {
   "module": "stapel-posts",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "provides": "Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover, an optional category from the kind's vocabulary, an optional audience (opaque host keys; empty = the whole scope), a relevance date (expires_at) and an important flag. What a post is comes from its KIND (an open registry): who may write it, who publishes it (drafts, premoderation by a publish capability: draft | pending_moderation | published | unpublished, plus blocked by moderation), whether it needs a title or a category, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, transitions with a per-transition actor (a capability or the author) and note policy, a due time overridable per scope, assignment with an append-only history — with an overdue flag and a 'needs attention first' ordering. Posts are numbered per (scope, kind) and created idempotently by a client key. Announcements, member requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name. Moderation registers the posts_post target when stapel-moderation is installed; GDPR erasure deletes the person's posts and blanks their id on others' history and assignments.",
   "axes": [
     {

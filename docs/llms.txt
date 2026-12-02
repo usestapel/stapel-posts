@@ -1,8 +1,8 @@
-# stapel-posts 0.2.1
+# stapel-posts 0.2.2
 
 Short posts in a scope (a workspace, a tenant): an optional title, plain text, optional pictures with a chosen cover, an optional category from the kind's vocabulary, an optional audience (opaque host keys; empty = the whole scope), a relevance date (expires_at) and an important flag. What a post is comes from its KIND (an open registry): who may write it, who publishes it (drafts, premoderation by a publish capability: draft | pending_moderation | published | unpublished, plus blocked by moderation), whether it needs a title or a category, who reads it (the whole scope, or the author and processors only), and an optional LIFECYCLE — states, transitions with a per-transition actor (a capability or the author) and note policy, a due time overridable per scope, assignment with an append-only history — with an overdue flag and a 'needs attention first' ordering. Posts are numbered per (scope, kind) and created idempotently by a client key. Announcements, member requests and helpdesk tickets are kinds, not modules. Discussion is a chat room about the post opened through stapel-chat's chat.open_subject_room by name. Moderation registers the posts_post target when stapel-moderation is installed; GDPR erasure deletes the person's posts and blanks their id on others' history and assignments.
 
-Contract: axes 1 · surface 6 · extension points 9 · operations 14 · error codes 75 · flows 2.
+Contract: axes 1 · surface 6 · extension points 9 · operations 14 · error codes 76 · flows 2.
 Generated from docs/capabilities.json by `stapel-llms-txt` — do not edit; drift-gated by `make contract-check`.
 
 ## Configuration axes — what a product switches on
@@ -72,7 +72,7 @@ Paths are relative to `/posts/api/v1/posts/`.
 - GET /{post_id}/ — posts_retrieve
 - POST /{post_id}/transition/ — posts_transition_create
 
-## Error codes (75) — the StapelError envelope
+## Error codes (76) — the StapelError envelope
 Render `t(code, params)`; branch UX on the remediation. Localized text lives in docs/errors.<lang>.md, not here.
 - error.400.bad_request [400] fix_input
 - error.400.captcha_invalid [400] retry
@@ -116,6 +116,7 @@ Render `t(code, params)`; branch UX on the remediation. Localized text lives in 
 - error.400.verification_invalid_factor [400] verify
 - error.401.unauthorized [401] reauthenticate
 - error.402.payment_required [402] retry
+- error.403.delegation_scope [403] bug
 - error.403.forbidden [403] retry
 - error.403.network_blocked [403] contact_support
 - error.403.posts_forbidden [403] retry

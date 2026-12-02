@@ -4,6 +4,10 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [0.2.2] - 2026-12-02
+
+- Contract artifacts regenerated under stapel-core 0.100.0; floor raised.
+
 ## [0.2.1] - 2026-12-02
 
 Contract completeness for UI clients: everything a client needs to render
