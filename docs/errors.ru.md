@@ -1,6 +1,6 @@
 # Errors — Русский
 
-`76` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
+`77` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
 
 | Код | Статус | Параметры | Действие | Текст |
 |---|---|---|---|---|
@@ -61,6 +61,7 @@
 | `error.406.not_acceptable` | 406 | — | `retry` | Недопустимый формат ответа |
 | `error.408.request_timeout` | 408 | — | `retry` | Время ожидания запроса истекло |
 | `error.409.conflict` | 409 | — | `fix_input` | Ресурс уже существует |
+| `error.409.posts_client_key_reused` | 409 | — | `fix_input` | Этот ключ запроса уже использован в другом месте, отправьте новый |
 | `error.409.posts_not_assignable` | 409 | — | `fix_input` | Назначить исполнителя можно только опубликованному посту |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | Этот пост больше нельзя редактировать |
 | `error.409.posts_state_conflict` | 409 | `state` | `retry` | Статус уже изменился, сейчас он {state} |

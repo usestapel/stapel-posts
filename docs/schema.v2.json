@@ -322,6 +322,19 @@
               "error.404.posts_post_not_found"
             ]
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StapelError"
+                }
+              }
+            },
+            "description": "Conflict",
+            "x-stapel-errors": [
+              "error.409.posts_client_key_reused"
+            ]
+          },
           "503": {
             "content": {
               "application/json": {

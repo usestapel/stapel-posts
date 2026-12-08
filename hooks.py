@@ -26,22 +26,27 @@ from __future__ import annotations
 import json
 import logging
 
+from .services import PostsError
+
 logger = logging.getLogger(__name__)
 
 
-class HookRefused(Exception):
+class HookRefused(PostsError):
     """A host hook said no, in its own words.
 
-    ``error_key`` is the host's registered error key, ``status`` the HTTP
-    status to answer with (4xx; anything else answers 400), ``params`` its
-    template parameters.
+    ``error_key`` (also ``key``) is the host's registered error key,
+    ``status`` the HTTP status to answer with (4xx; anything else answers
+    400), ``params`` its template parameters. A :class:`PostsError`, so a
+    host door that calls ``create_post`` renders it like any other refusal.
     """
 
     def __init__(self, error_key: str, *, status: int = 400, params: dict | None = None):
+        try:
+            status = int(status)
+        except (TypeError, ValueError):
+            status = 400
+        super().__init__(status if 400 <= status < 500 else 400, error_key, params)
         self.error_key = error_key
-        self.status = status
-        self.params = params or {}
-        super().__init__(error_key)
 
 
 class ExtraTooLarge(ValueError):

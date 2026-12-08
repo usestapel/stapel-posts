@@ -74,6 +74,7 @@ _MACHINE_RU = {
     "error.400.posts_extra_not_allowed": "Для такого поста дополнительные данные не принимаются",
     "error.400.posts_extra_required": "Для такого поста нужны дополнительные данные",
     "error.400.posts_extra_too_large": "Дополнительные данные больше {max} байт",
+    "error.409.posts_client_key_reused": "Этот ключ запроса уже использован в другом месте, отправьте новый",
 }
 
 _MACHINE_ES = {
@@ -109,6 +110,7 @@ _MACHINE_ES = {
     "error.400.posts_extra_not_allowed": "Este tipo de publicación no admite datos adicionales",
     "error.400.posts_extra_required": "Este tipo de publicación necesita datos adicionales",
     "error.400.posts_extra_too_large": "Los datos adicionales superan los {max} bytes",
+    "error.409.posts_client_key_reused": "Esta clave de solicitud ya se usó en otro lugar; envía una nueva",
 }
 
 _MACHINE = {"ru": _MACHINE_RU, "es": _MACHINE_ES}

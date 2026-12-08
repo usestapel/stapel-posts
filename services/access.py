@@ -171,6 +171,59 @@ def can_see(request, post, kind: Kind) -> bool:
     return True
 
 
+def active_users(user_ids) -> dict:
+    """``{str(pk): user}`` of the active accounts among ``user_ids``."""
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import ValidationError
+
+    model = get_user_model()
+    pks = []
+    for raw in user_ids:
+        try:
+            pks.append(model._meta.pk.to_python(str(raw)))
+        except (TypeError, ValueError, ValidationError):
+            continue
+    if not pks:
+        return {}
+    return {str(u.pk): u for u in model.objects.filter(pk__in=pks, is_active=True)}
+
+
+def request_for(user):
+    """A bare request carrying only ``user``: how the read rules are asked
+    about someone who is not the caller. The scope provider sees no headers
+    and must answer from ``user`` and the ``scope_key`` it is given."""
+    from django.http import HttpRequest
+
+    request = HttpRequest()
+    request.user = user
+    return request
+
+
+def readers_among(post, user_ids) -> list[str]:
+    """The ids in ``user_ids`` who may read ``post`` NOW, in the given order.
+
+    The same rule as a read of ``posts/<id>/``: scope membership
+    (``ScopeProvider.can_read``), the kind's read policy and capabilities,
+    the publication status and the audience. Unknown, inactive or malformed
+    ids are dropped; a deleted post or an unregistered kind has no readers.
+    For event subscribers that turn a posts fact into a notice later than
+    the fact: filter the recipients at send time. "Could not find out"
+    (``MandateUnavailable``, an unreachable audience resolver) raises, so the
+    event can be retried instead of reaching or skipping people on a guess.
+    """
+    from ..kinds import UnknownKind, get_kind
+
+    wanted = list(dict.fromkeys(str(u) for u in user_ids or [] if u not in (None, "")))
+    if not wanted or post.status == ContentStatus.DELETED:
+        return []
+    try:
+        kind = get_kind(post.kind)
+    except UnknownKind:
+        return []
+    users = active_users(wanted)
+    return [uid for uid in wanted if uid in users and can_see(request_for(users[uid]), post, kind)]
+
+
 def forbidden() -> PostsError:
     return PostsError(403, ERR_403_FORBIDDEN)
 
@@ -180,7 +233,8 @@ def not_found() -> PostsError:
 
 
 __all__ = [
-    "STAGED_STATUSES", "bypasses_audience", "can_read_scope", "can_see", "forbidden", "holds",
+    "STAGED_STATUSES", "active_users", "bypasses_audience", "can_read_scope", "can_see", "forbidden", "holds",
     "is_publisher", "may_act", "may_assign", "may_follow", "may_moderate", "may_publish_own",
-    "may_transition", "may_write", "not_found", "require_writer", "sees_all_of_kind", "viewer_id",
+    "may_transition", "may_write", "not_found", "readers_among", "request_for", "require_writer",
+    "sees_all_of_kind", "viewer_id",
 ]

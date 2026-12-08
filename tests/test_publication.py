@@ -322,9 +322,9 @@ class TestIdempotency:
         real = svc._replay
         calls = []
 
-        def stale_first(author, kind, client_key):
+        def stale_first(author, kind, client_key, scope_key):
             calls.append(1)
-            return None if len(calls) == 1 else real(author, kind, client_key)
+            return None if len(calls) == 1 else real(author, kind, client_key, scope_key)
 
         monkeypatch.setattr(svc, "_replay", stale_first)
         r = _create(client_for(chief), client_key="op-9")

@@ -1,11 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "posts.subject_cards",
-  "description": "Cards for chat rooms about posts. {\"keys\": [post_id, ...]} -> {\"cards\": {key: {id, gone, kind?, title?, body_preview?, cover?, author_id?, state?}}}. Every key asked is answered; a deleted, blocked or unknown post is {id, gone: true}.",
+  "description": "Cards for chat rooms about posts. {\"keys\": [post_id, ...], \"scope_key\"?: str, \"viewer_id\"?: str} -> {\"cards\": {key: {id, gone, kind?, title?, body_preview?, cover?, author_id?, state?}}}. Every key asked is answered. A post is {id, gone: true} when it is deleted, blocked, unpublished or unknown; when it is not in scope_key (absent means \"\", the single-scope default: call once per scope); when viewer_id is given and that user may not read it (scope membership, the kind's read policy, the audience) or is not an active account; and, without viewer_id, when its kind is read: author or it is addressed to an audience.",
   "type": "object",
   "required": ["keys"],
   "properties": {
-    "keys": {"type": "array", "items": {"type": "string"}, "maxItems": 500}
+    "keys": {"type": "array", "items": {"type": "string"}, "maxItems": 500},
+    "scope_key": {"type": "string", "maxLength": 255},
+    "viewer_id": {"type": "string", "maxLength": 200}
   },
   "additionalProperties": false
 }

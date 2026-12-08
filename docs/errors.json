@@ -501,6 +501,14 @@
     "owner": "stapel_core"
   },
   {
+    "code": "error.409.posts_client_key_reused",
+    "status": 409,
+    "params": [],
+    "remediation": "fix_input",
+    "en": "This request key was already used elsewhere; send a new one",
+    "owner": "stapel_posts"
+  },
+  {
     "code": "error.409.posts_not_assignable",
     "status": 409,
     "params": [],

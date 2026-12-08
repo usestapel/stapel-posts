@@ -91,6 +91,10 @@
     "hash": "dba8fb4c58ba2fa2",
     "text": "Publicación no encontrada"
   },
+  "error.409.posts_client_key_reused": {
+    "hash": "fa6945b303b490f3",
+    "text": "Esta clave de solicitud ya se usó en otro lugar; envía una nueva"
+  },
   "error.409.posts_not_assignable": {
     "hash": "5097a8f673d2b1df",
     "text": "Solo se puede asignar una publicación ya publicada"

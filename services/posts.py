@@ -34,6 +34,7 @@ from ..errors import (
     ERR_400_TITLE_REQUIRED,
     ERR_400_TOO_MANY_IMAGES,
     ERR_400_UNKNOWN_KIND,
+    ERR_409_CLIENT_KEY_REUSED,
     ERR_409_NOT_EDITABLE,
     ERR_409_STATE_CONFLICT,
     ERR_409_TRANSITION_NOT_ALLOWED,
@@ -407,11 +408,20 @@ def due_hours_for(scope_key: str, kind: Kind) -> float | None:
 # ── Writes ────────────────────────────────────────────────────────────────
 
 
-def _replay(author: str, kind: str, client_key: str) -> Post | None:
+def _replay(author: str, kind: str, client_key: str, scope_key: str) -> Post | None:
+    """The post an earlier create with ``client_key`` made in ``scope_key``.
+
+    The key is unique per (author, kind) across scopes: a key first used in
+    another scope answers 409 ``posts_client_key_reused`` and reveals
+    nothing about that post."""
     if not client_key:
         return None
     post = Post.objects.filter(author_id=author, kind=kind, client_key=client_key).first()
-    if post is not None and post.status == ContentStatus.DELETED:
+    if post is None:
+        return None
+    if post.scope_key != scope_key:
+        raise PostsError(409, ERR_409_CLIENT_KEY_REUSED)
+    if post.status == ContentStatus.DELETED:
         raise not_found()
     return post
 
@@ -439,7 +449,8 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
                 important: bool = False, client_key: str = "",
                 status: str = ContentStatus.PUBLISHED, extra=None) -> tuple[Post, bool]:
     """Create a post; ``(post, created)``. A replayed ``client_key`` returns
-    the post it created first, unchanged, emits nothing and runs no hook.
+    the post it created first, unchanged, emits nothing and runs no hook; a
+    key first used in another scope is 409 ``posts_client_key_reused``.
     ``extra`` goes to the kind's ``create_hook`` inside the transaction and
     is not stored here (``hooks``)."""
     author = require_writer(request)
@@ -448,7 +459,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
     if not may_write(request, scope_key, policy):
         raise forbidden()
     client_key = (client_key or "").strip()
-    existing = _replay(author, policy.name, client_key)
+    existing = _replay(author, policy.name, client_key, scope_key)
     if existing is not None:
         return existing, False
     status = str(status or ContentStatus.PUBLISHED)
@@ -494,7 +505,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
                 emit(events.EVENT_POST_PUBLISHED, events.published_payload(post, author, first=True),
                      key=str(post.pk))
     except IntegrityError:
-        existing = _replay(author, policy.name, client_key)
+        existing = _replay(author, policy.name, client_key, scope_key)
         if existing is None:
             raise
         return existing, False

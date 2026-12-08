@@ -63,7 +63,7 @@ class TestDiscussion:
 def test_subject_cards_answer_every_key(user):
     live = make_post(user, title="Новость", images=["image/a", "image/b"], cover="image/b")
     gone = make_post(user, status=ContentStatus.DELETED)
-    cards = subject_cards({"keys": [str(live.pk), str(gone.pk), "nope"]})["cards"]
+    cards = subject_cards({"keys": [str(live.pk), str(gone.pk), "nope"], "scope_key": "ws-1"})["cards"]
     assert cards[str(live.pk)]["title"] == "Новость"
     assert cards[str(live.pk)]["cover"] == "image/b"
     assert cards[str(gone.pk)] == {"id": str(gone.pk), "gone": True}

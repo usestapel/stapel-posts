@@ -22,6 +22,7 @@
   "error.403.posts_forbidden": "Здесь вам это недоступно",
   "error.403.posts_write_requires_account": "Войдите, чтобы публиковать",
   "error.404.posts_post_not_found": "Пост не найден",
+  "error.409.posts_client_key_reused": "Этот ключ запроса уже использован в другом месте, отправьте новый",
   "error.409.posts_not_assignable": "Назначить исполнителя можно только опубликованному посту",
   "error.409.posts_not_editable": "Этот пост больше нельзя редактировать",
   "error.409.posts_state_conflict": "Статус уже изменился, сейчас он {state}",

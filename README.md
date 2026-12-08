@@ -24,13 +24,13 @@ pip install stapel-posts
 
 | Fact | Value |
 |---|---|
-| Version | `0.2.2` |
+| Version | `0.2.3` |
 | Python | `>=3.11` (3.11, 3.12, 3.13, 3.14) |
 | HTTP operations | 14 |
 | Config axes | 1 |
 | Usage surface | 6 |
 | Extension points | 9 |
-| Error codes | 76 |
+| Error codes | 77 |
 | Documented flows | 2 |
 | Fleet dependencies | [`stapel-cdn`](https://github.com/usestapel/stapel-cdn) (optional) · [`stapel-chat`](https://github.com/usestapel/stapel-chat) (optional) · [`stapel-core`](https://github.com/usestapel/stapel-core) · [`stapel-moderation`](https://github.com/usestapel/stapel-moderation) (optional) · [`stapel-notifications`](https://github.com/usestapel/stapel-notifications) (optional) · [`stapel-profiles`](https://github.com/usestapel/stapel-profiles) (optional) |
 

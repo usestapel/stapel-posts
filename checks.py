@@ -21,6 +21,9 @@
 - W004  the scope provider does not implement ``members_holding``: the
         assignee picker (``GET posts/<id>/assignees/``) answers 503
         ``posts_assignees_unavailable``.
+- W005  a kind with a lifecycle does not state ``author_unpublish`` /
+        ``author_delete``: the default ``always`` lets its author withdraw a
+        tracked post from the queue at any stage.
 """
 from django.core import checks
 
@@ -65,6 +68,27 @@ def check_kinds(app_configs, **kwargs):
         for problem in problems:
             findings.append(checks.Error(
                 f"STAPEL_POSTS['KINDS'][{name!r}]: {problem}.", id="stapel_posts.E001",
+            ))
+    return findings
+
+
+@checks.register(checks.Tags.security)
+def check_author_withdrawal(app_configs, **kwargs):
+    from .conf import posts_settings
+
+    findings = []
+    for name, policy in dict(posts_settings.KINDS or {}).items():
+        if not isinstance(policy, dict) or not policy.get("lifecycle"):
+            continue
+        unset = [key for key in ("author_unpublish", "author_delete") if key not in policy]
+        if unset:
+            findings.append(checks.Warning(
+                f"STAPEL_POSTS['KINDS'][{name!r}] has a lifecycle and leaves {', '.join(unset)} at "
+                "the default 'always': its author can unpublish or delete a tracked post and pull "
+                "it out of the handlers' queue at any stage.",
+                hint="Set author_unpublish / author_delete to 'initial' or 'never' (or 'always' to "
+                     "keep it on purpose). The default for lifecycle kinds becomes 'initial' in 0.3.0.",
+                id="stapel_posts.W005",
             ))
     return findings
 

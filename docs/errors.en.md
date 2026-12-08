@@ -1,6 +1,6 @@
 # Errors — English
 
-`76` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
+`77` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
 
 | Code | Status | Params | Remediation | Text |
 |---|---|---|---|---|
@@ -61,6 +61,7 @@
 | `error.406.not_acceptable` | 406 | — | `retry` | Not acceptable |
 | `error.408.request_timeout` | 408 | — | `retry` | Request timeout |
 | `error.409.conflict` | 409 | — | `fix_input` | Resource already exists |
+| `error.409.posts_client_key_reused` | 409 | — | `fix_input` | This request key was already used elsewhere; send a new one |
 | `error.409.posts_not_assignable` | 409 | — | `fix_input` | Only a published post can be assigned |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | This post can no longer be edited |
 | `error.409.posts_state_conflict` | 409 | `state` | `retry` | The status has changed meanwhile; it is now {state} |

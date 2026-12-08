@@ -4,6 +4,48 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [0.2.3] - unreleased
+
+Scope and read rules hold outside a request. Compatible patch; the two
+narrowed answers below are security fixes.
+
+- **`client_key` replay is scoped.** A create whose `client_key` the author
+  already used for the kind in ANOTHER scope answered with that post (a
+  multi-scope host returned another tenant's post). It now answers 409
+  `error.409.posts_client_key_reused` with no data; a same-scope replay is
+  unchanged (200, `replayed: true`). New error key, translated (ru, es).
+- **`posts.subject_cards` respects scope and read rules.** The payload
+  gained two optional fields, `scope_key` and `viewer_id` (additive; the
+  schema admits them). A post outside `scope_key` is `gone` (absent = `""`,
+  the single-scope default); with `viewer_id`, a post that user may not
+  read (scope membership, read policy, status, audience; unknown or inactive
+  account) is `gone`; without it only a published, unaddressed post of a
+  `read: "scope"` kind is carded. Before, any published post of any scope
+  and kind was carded for anyone. **Narrowed:** a multi-scope host whose
+  chat does not send `scope_key` now gets `gone` cards until it does — the
+  chat side sends `{keys, scope_key, viewer_id}` (one call per scope).
+- **`services.access.readers_among(post, user_ids)`**: the ids that may read
+  the post now, by the same rule as a read — for event subscribers that
+  send notices later than the fact. Also `request_for(user)` and
+  `active_users(ids)`. Documented in MODULE.md.
+- **`hooks.HookRefused` is a `PostsError`** (`key` = `error_key`, a non-4xx
+  status becomes 400), so a host door calling `create_post` renders it like
+  any other refusal. `error_key` stays.
+- **System check W005**: a kind with a lifecycle that does not state
+  `author_unpublish` / `author_delete` (default `always`) — its author can
+  withdraw a tracked post from the queue at any stage.
+
+### Planned for 0.3.0 (minor, breaking; not in this release)
+
+- The `client_key` uniqueness moves from `(author_id, kind, client_key)` to
+  `(scope_key, author_id, kind, client_key)` (migration replacing
+  `posts_client_key_uniq`): a key becomes reusable per scope, `_replay`
+  looks up within the scope only and `posts_client_key_reused` is no longer
+  answered.
+- Lifecycle kinds default `author_unpublish` / `author_delete` to `initial`
+  (W005 goes away for kinds that rely on the default).
+- Image refs are ownership-checked on create and edit.
+
 ## [0.2.2] - 2026-12-02
 
 - Contract artifacts regenerated under stapel-core 0.100.0; floor raised.

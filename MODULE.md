@@ -74,9 +74,9 @@
 | `audience` | bool | Posts of this kind may carry audience keys. |
 | `notify_important` | notification type or `""` | Sent to `AUDIENCE_RECIPIENTS` on the FIRST publication of an important post (dedup key per post and user). |
 | `notify_assigned` | notification type or `""` | Sent to a new assignee. |
-| `author_unpublish` / `author_delete` | `always` / `initial` / `never` | Whether an author who is not a publisher (moderator for delete) may unpublish / delete their own post; `initial`: only while in the lifecycle's initial state. Offered `statuses` / `deletable` follow. |
+| `author_unpublish` / `author_delete` | `always` / `initial` / `never` | Whether an author who is not a publisher (moderator for delete) may unpublish / delete their own post; `initial`: only while in the lifecycle's initial state. Offered `statuses` / `deletable` follow. A lifecycle kind that leaves either at the default `always` is system check W005 (the default for lifecycle kinds becomes `initial` in 0.3.0). |
 | `extra` | `none` / `optional` / `required` | The create request's opaque `extra` object; not `none` needs a `create_hook` (E001). |
-| `create_hook` | dotted path or callable | `hook(*, post, kind, extra, request)` inside the create transaction after the row exists; `hooks.HookRefused(error_key, status=, params=)` answers the host's key; any exception rolls the create back. Not run on a `client_key` replay. E007 when it does not import. |
+| `create_hook` | dotted path or callable | `hook(*, post, kind, extra, request)` inside the create transaction after the row exists; `hooks.HookRefused(error_key, status=, params=)` (a `PostsError`: `key` = `error_key`, non-4xx status → 400) answers the host's key; any exception rolls the create back. Not run on a `client_key` replay. E007 when it does not import. |
 | `extra_reader` | dotted path or callable | `reader(*, posts, request) -> {post_id: dict}`, one call per kind per page → `PostResponse.extra` (a failure degrades to null). Every viewer of the post receives it: the reader filters by `request` itself. |
 
 ### Publication moves (`services/publication.py`, `MOVES`)
@@ -155,6 +155,30 @@ here. The host registers the subject type in its chat:
 `STAPEL_CHAT["SUBJECT_TYPES"]["post"] = {"card_function": "posts.subject_cards"}`.
 Unreachable or failing → 503 `posts_discussion_unavailable` (W001 at boot).
 
+`posts.subject_cards` answers only what the caller of the card may read.
+Payload `{keys, scope_key?, viewer_id?}` (both optional, additive since
+0.2.3): a post outside `scope_key` is `gone` (absent = `""`, the
+single-scope default — a multi-scope caller calls once per scope); with
+`viewer_id` a post that user may not read (`can_see`: scope membership,
+read policy, status, audience; an unknown or inactive account) is `gone`;
+without it only a published, unaddressed post of a `read: "scope"` kind is
+carded. The provider is asked through `request_for(user)` (see below). A
+chat that sends neither field sees cards only for the default scope.
+
+### Who may read a post now (`services/access.py`)
+
+`readers_among(post, user_ids) -> [user_id]` keeps, in order, the ids that
+may read `post` at call time by the same rule as `GET posts/<id>/` — for
+event subscribers that turn `posts.*` facts into notices later than the
+fact (filter at send time, not at enqueue time). Unknown, inactive or
+malformed ids are dropped; a deleted post has no readers; "could not find
+out" (`MandateUnavailable`, audience resolver down) raises so the event is
+retried. It asks the scope provider with `request_for(user)`: a bare
+`HttpRequest` carrying only `user`, so `can_read` / `has_capability` must
+answer from `request.user` and the `scope_key` argument, not from headers.
+Cost: per user, the provider's answers plus one `AUDIENCE_RESOLVER` call for
+an addressed post.
+
 ### Moderation
 
 Target type **`posts_post`** (`post` is stapel-feed's), content function
@@ -182,7 +206,10 @@ that caller: the write wall (`WRITE_REQUIRES_ACCOUNT`), the caller's rule or
 capability and the publication status (lifecycle moves and assignment only
 on a published post) — `tests/test_offered_actions.py` walks every move
 across actors and statuses. Create answers `PostCreateResponse` = the post +
-`replayed` (true on a `client_key` replay, HTTP 200). States everywhere
+`replayed` (true on a `client_key` replay, HTTP 200; a key the author first
+used for the kind in another scope answers 409 `posts_client_key_reused`
+with no data — the key is unique per author and kind across scopes until
+0.3.0 makes it per scope). States everywhere
 carry `stops_due`. `status_reason` (`declined | returned | taken_down |
 withdrawn | blocked`) and `status_note` explain the current publication
 status from its latest move, to the author and publishers only; `extra` is
@@ -203,7 +230,7 @@ only the author, the kind's publishers and moderators.
 | Action (consumes) | `user.merged` | posts and history moves follow the account | `schemas/consumes/` |
 | Action (consumes) | `moderation.completed` | target type `posts_post` | `schemas/consumes/` |
 | Action (consumes) | `user.deleted`, `gdpr.erasure.requested` | via `register_gdpr_owner("posts", ["account"], …)` | core |
-| Function (provides) | `posts.subject_cards` | `{keys}` → `{cards: {key: {id, gone, kind, title, body_preview, cover, author_id, state}}}` | `schemas/functions/` |
+| Function (provides) | `posts.subject_cards` | `{keys, scope_key?, viewer_id?}` → `{cards: {key: {id, gone, kind, title, body_preview, cover, author_id, state}}}` (see Discussion) | `schemas/functions/` |
 | Function (provides) | `posts.moderation_content` | `{post_id}` / `{target_key}` → `{author_id, title, text, media, kind, scope_key, created_at, url}` | `schemas/functions/` |
 | Function (calls) | `chat.open_subject_room`, `profiles.public_cards`, `cdn.describe_many` | settings above | owners' schemas |
 | Function (calls) | `AUDIENCE_RESOLVER`, `AUDIENCE_RECIPIENTS`, `DUE_HOURS_FUNCTION` | host Functions named in settings | — |

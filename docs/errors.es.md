@@ -1,6 +1,6 @@
 # Errors — Español
 
-`76` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`77` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
@@ -61,6 +61,7 @@
 | `error.406.not_acceptable` | 406 | — | `retry` | No aceptable |
 | `error.408.request_timeout` | 408 | — | `retry` | Tiempo de espera de la solicitud agotado |
 | `error.409.conflict` | 409 | — | `fix_input` | El recurso ya existe |
+| `error.409.posts_client_key_reused` | 409 | — | `fix_input` | Esta clave de solicitud ya se usó en otro lugar; envía una nueva |
 | `error.409.posts_not_assignable` | 409 | — | `fix_input` | Solo se puede asignar una publicación ya publicada |
 | `error.409.posts_not_editable` | 409 | — | `fix_input` | Esta publicación ya no se puede editar |
 | `error.409.posts_state_conflict` | 409 | `state` | `retry` | El estado ha cambiado entretanto; ahora es {state} |
