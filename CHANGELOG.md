@@ -4,7 +4,7 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
-## [0.2.3] - unreleased
+## [0.2.3] - 2026-12-09
 
 Scope and read rules hold outside a request. Compatible patch: callers
 that send nothing new get the 0.2.2 answers, except a cross-scope
