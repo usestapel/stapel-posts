@@ -21,8 +21,8 @@
 - W004  the scope provider does not implement ``members_holding``: the
         assignee picker (``GET posts/<id>/assignees/``) answers 503
         ``posts_assignees_unavailable``.
-- W005  a kind with a lifecycle does not state ``author_unpublish`` /
-        ``author_delete``: the default ``always`` lets its author withdraw a
+- W005  a kind with a lifecycle leaves ``author_unpublish`` /
+        ``author_delete`` absent, None or blank: the default ``always`` lets its author withdraw a
         tracked post from the queue at any stage.
 """
 from django.core import checks
@@ -80,7 +80,8 @@ def check_author_withdrawal(app_configs, **kwargs):
     for name, policy in dict(posts_settings.KINDS or {}).items():
         if not isinstance(policy, dict) or not policy.get("lifecycle"):
             continue
-        unset = [key for key in ("author_unpublish", "author_delete") if key not in policy]
+        # Absent, None or "" all mean the default "always".
+        unset = [key for key in ("author_unpublish", "author_delete") if not policy.get(key)]
         if unset:
             findings.append(checks.Warning(
                 f"STAPEL_POSTS['KINDS'][{name!r}] has a lifecycle and leaves {', '.join(unset)} at "

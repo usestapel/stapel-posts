@@ -3,11 +3,11 @@
 - ``posts.subject_cards`` — ``{keys, scope_key?, viewer_id?}`` ->
   ``{cards: {key: card}}``: what a chat header shows for a room about a post
   (the ``card_function`` of the host's ``post`` subject type in
-  stapel-chat). Every key asked is answered; a post outside ``scope_key``
-  (absent = ``""``, the single-scope default), one ``viewer_id`` may not
-  read (scope membership, read policy, audience), or — without a viewer —
-  of a ``read: author`` kind or addressed to an audience, comes back
-  ``gone`` exactly like a deleted or unknown one.
+  stapel-chat). Every key asked is answered; a deleted, unpublished or
+  unknown post is ``gone``. The optional fields narrow the answer only when
+  sent: ``scope_key`` makes a post of another scope ``gone``, ``viewer_id``
+  one that user may not read (the read rule of ``posts/<id>/``). A read
+  check that cannot find out fails the call.
 - ``posts.moderation_content`` — what a moderator reads about a post
   (``{post_id}`` or a bare ``target_key``). Raises ``LookupError`` for an
   absent post, the contract of the ``*.moderation_content`` family.
@@ -25,49 +25,54 @@ def _schema(name: str) -> dict:
     return json.loads((_SCHEMAS / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def _card_visible(post, scope_key: str, viewer) -> bool:
-    """Whether a card for ``post`` may be shown: in the asked scope, and
-    readable by ``viewer`` (a user, or ``None`` when the call named none:
-    then only a scope-wide, unaddressed kind of post)."""
-    import logging
+#: ``viewer_id`` named a user who is not an active account.
+_NOBODY = object()
 
+
+def _card_visible(post, scope_key, viewer_request) -> bool:
+    """Whether a card for ``post`` may be shown. ``scope_key`` / the
+    viewer's request are ``None`` when the call did not send them: then
+    that rule is not applied (the 0.2.2 answer). A read check that could
+    not find out raises: the call fails, it does not guess."""
     from .kinds import UnknownKind, get_kind
     from .models import ContentStatus
-    from .services.access import can_see, request_for
+    from .services.access import can_see
 
-    if post is None or post.status != ContentStatus.PUBLISHED or post.scope_key != scope_key:
+    if post is None or post.status != ContentStatus.PUBLISHED:
+        return False
+    if scope_key is not None and post.scope_key != scope_key:
+        return False
+    if viewer_request is None:
+        return True
+    if viewer_request is _NOBODY:
         return False
     try:
         kind = get_kind(post.kind)
     except UnknownKind:
         return False
-    if viewer is None:
-        return kind.read == "scope" and not post.audience
-    try:
-        return can_see(request_for(viewer), post, kind)
-    except Exception:  # noqa: BLE001 — "could not find out" shows no data
-        logging.getLogger(__name__).warning("posts: card read check for %s failed", post.pk, exc_info=True)
-        return False
+    return can_see(viewer_request, post, kind)
 
 
 @function("posts.subject_cards", schema=_schema("posts.subject_cards"))
 def subject_cards(payload):
     from .models import Post
-    from .services.access import active_users
+    from .services.access import active_users, request_for
 
     keys = [str(k) for k in payload.get("keys") or []]
-    scope_key = str(payload.get("scope_key") or "")
-    viewer = None
-    raw_viewer = payload.get("viewer_id")
-    named_viewer = raw_viewer not in (None, "")
-    if named_viewer:
-        viewer = active_users([raw_viewer]).get(str(raw_viewer))
+    scope_key = str(payload["scope_key"]) if payload.get("scope_key") is not None else None
+    viewer_request = None
+    if payload.get("viewer_id") is not None:
+        raw = str(payload["viewer_id"])
+        user = active_users([raw]).get(raw) if raw else None
+        # One request for the whole call: the provider's answers are
+        # remembered on it per (scope, capability).
+        viewer_request = request_for(user) if user is not None else _NOBODY
     ids = [int(k) for k in keys if k.isdigit()]
     rows = {str(p.pk): p for p in Post.objects.filter(pk__in=ids)}
     cards = {}
     for key in keys:
         post = rows.get(key)
-        if (named_viewer and viewer is None) or not _card_visible(post, scope_key, viewer):
+        if not _card_visible(post, scope_key, viewer_request):
             cards[key] = {"id": key, "gone": True}
             continue
         cards[key] = {

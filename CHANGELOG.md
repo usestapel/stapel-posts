@@ -6,24 +6,26 @@ Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
 ## [0.2.3] - unreleased
 
-Scope and read rules hold outside a request. Compatible patch; the two
-narrowed answers below are security fixes.
+Scope and read rules hold outside a request. Compatible patch: callers
+that send nothing new get the 0.2.2 answers, except a cross-scope
+`client_key` replay (a security fix).
 
 - **`client_key` replay is scoped.** A create whose `client_key` the author
   already used for the kind in ANOTHER scope answered with that post (a
   multi-scope host returned another tenant's post). It now answers 409
   `error.409.posts_client_key_reused` with no data; a same-scope replay is
   unchanged (200, `replayed: true`). New error key, translated (ru, es).
-- **`posts.subject_cards` respects scope and read rules.** The payload
-  gained two optional fields, `scope_key` and `viewer_id` (additive; the
-  schema admits them). A post outside `scope_key` is `gone` (absent = `""`,
-  the single-scope default); with `viewer_id`, a post that user may not
-  read (scope membership, read policy, status, audience; unknown or inactive
-  account) is `gone`; without it only a published, unaddressed post of a
-  `read: "scope"` kind is carded. Before, any published post of any scope
-  and kind was carded for anyone. **Narrowed:** a multi-scope host whose
-  chat does not send `scope_key` now gets `gone` cards until it does — the
-  chat side sends `{keys, scope_key, viewer_id}` (one call per scope).
+- **`posts.subject_cards` can respect scope and read rules.** The payload
+  gained two optional fields (the schema admits them). Sent, they narrow
+  the answer: with `scope_key` a post of another scope is `gone`; with
+  `viewer_id` a post that user may not read (scope membership, read
+  policy, status, audience; unknown or inactive account) is `gone`. Absent,
+  the answer is exactly 0.2.2's (any published post) — a caller sending
+  only `{keys}` is still unprotected until it sends both. The viewer check
+  builds one request per call; a check that cannot find out
+  (`MandateUnavailable`, audience 503) fails the call instead of answering
+  `gone`. The chat side sends `{keys, scope_key, viewer_id}` (one call per
+  scope) for subject types that opt in, after posts 0.2.3 is deployed.
 - **`services.access.readers_among(post, user_ids)`**: the ids that may read
   the post now, by the same rule as a read — for event subscribers that
   send notices later than the fact. Also `request_for(user)` and
@@ -31,8 +33,9 @@ narrowed answers below are security fixes.
 - **`hooks.HookRefused` is a `PostsError`** (`key` = `error_key`, a non-4xx
   status becomes 400), so a host door calling `create_post` renders it like
   any other refusal. `error_key` stays.
-- **System check W005**: a kind with a lifecycle that does not state
-  `author_unpublish` / `author_delete` (default `always`) — its author can
+- **System check W005**: a kind with a lifecycle that leaves
+  `author_unpublish` / `author_delete` absent, None or blank (all read as
+  `always`) — its author can
   withdraw a tracked post from the queue at any stage.
 
 ### Planned for 0.3.0 (minor, breaking; not in this release)
@@ -42,6 +45,9 @@ narrowed answers below are security fixes.
   `posts_client_key_uniq`): a key becomes reusable per scope, `_replay`
   looks up within the scope only and `posts_client_key_reused` is no longer
   answered.
+- `posts.subject_cards` without `scope_key` / `viewer_id` narrows too
+  (only published, unaddressed posts of `read: "scope"` kinds in the
+  default scope), once the chat sends both fields.
 - Lifecycle kinds default `author_unpublish` / `author_delete` to `initial`
   (W005 goes away for kinds that rely on the default).
 - Image refs are ownership-checked on create and edit.

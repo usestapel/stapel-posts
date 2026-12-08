@@ -155,15 +155,23 @@ here. The host registers the subject type in its chat:
 `STAPEL_CHAT["SUBJECT_TYPES"]["post"] = {"card_function": "posts.subject_cards"}`.
 Unreachable or failing → 503 `posts_discussion_unavailable` (W001 at boot).
 
-`posts.subject_cards` answers only what the caller of the card may read.
-Payload `{keys, scope_key?, viewer_id?}` (both optional, additive since
-0.2.3): a post outside `scope_key` is `gone` (absent = `""`, the
-single-scope default — a multi-scope caller calls once per scope); with
-`viewer_id` a post that user may not read (`can_see`: scope membership,
-read policy, status, audience; an unknown or inactive account) is `gone`;
-without it only a published, unaddressed post of a `read: "scope"` kind is
-carded. The provider is asked through `request_for(user)` (see below). A
-chat that sends neither field sees cards only for the default scope.
+`posts.subject_cards` payload `{keys, scope_key?, viewer_id?}` (the two
+fields optional, additive since 0.2.3). Each narrows the answer only when
+SENT: with `scope_key` a post of another scope is `gone` (a multi-scope
+caller calls once per scope); with `viewer_id` a post that user may not
+read (`can_see`: scope membership, read policy, status, audience; an
+unknown or inactive account reads nothing) is `gone`. Absent fields answer
+as 0.2.2 did: every published post, any scope, any kind — so a card caller
+that sends only `{keys}` still leaks across scopes and read policies; send
+both fields. The viewer check uses one `request_for(user)` per call (the
+provider is asked once per scope and capability); a check that cannot
+find out (`MandateUnavailable`, audience resolver 503) raises, failing the
+whole call (chat shows it as a failed card, never as `gone`).
+Caller side: card providers of other subject types may refuse unknown
+fields (`additionalProperties: false`), so the chat sends `scope_key` /
+`viewer_id` only for subject types that opt in, and only once posts
+>= 0.2.3 is deployed (older posts reject the fields at the bus). Planned
+for 0.3.0, after the chat sends them: absent fields narrow too.
 
 ### Who may read a post now (`services/access.py`)
 
