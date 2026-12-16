@@ -55,8 +55,6 @@ test = [
     "stapel-moderation>=0.3.1,<1.0",
     # the media-claim proofs run the real CDN sweep (stapel_cdn.testing.sweep_survival)
     "stapel-cdn>=0.33.0,<1.0",
-    # the CDN's upload view needs an image decoder to accept the harness's PNGs
-    "Pillow>=9.0",
 ]
 
 [tool.setuptools]

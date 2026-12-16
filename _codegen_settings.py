@@ -84,7 +84,8 @@ def settings_kwargs(
         import tempfile
 
         kwargs["INSTALLED_APPS"] = [*kwargs["INSTALLED_APPS"], "stapel_cdn"]
-        kwargs["STAPEL_CDN"] = {"ASSET_TYPES": ("post",)}
+        # REQUIRE_DECODER off: the proofs need the claim path, not libvips on the runner
+        kwargs["STAPEL_CDN"] = {"ASSET_TYPES": ("post",), "REQUIRE_DECODER": False}
         kwargs["MEDIA_ROOT"] = tempfile.mkdtemp(prefix="stapel_posts_media_")
         if kwargs["MIGRATION_MODULES"]:
             kwargs["MIGRATION_MODULES"] = {**kwargs["MIGRATION_MODULES"], "cdn": None}
