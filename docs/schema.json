@@ -62,6 +62,14 @@
           },
           {
             "in": "query",
+            "name": "finished",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: the work is over (a finished or terminal state, reopenable or not); false: the rest."
+          },
+          {
+            "in": "query",
             "name": "kind",
             "schema": {
               "type": "string"
@@ -526,11 +534,12 @@
             "schema": {
               "type": "string",
               "enum": [
+                "reach",
                 "state",
                 "status"
               ]
             },
-            "description": "Only lifecycle (state) or publication (status) moves; default both. Publication moves reach only the author, publishers and moderators."
+            "description": "Only lifecycle (state), publication (status) or reach changes; default all. Publication moves reach only the author, publishers and moderators."
           },
           {
             "in": "path",
@@ -598,6 +607,62 @@
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/PublicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTCookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/posts/api/v1/posts/{post_id}/reach/": {
+      "post": {
+        "operationId": "posts_reach_create",
+        "description": "Change who reads a post of a read 'post' kind (scope or author).\n\n**Permissions:** `IsAuthenticated`",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "Posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReachRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReachRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReachRequest"
               }
             }
           },
@@ -958,10 +1023,11 @@
       "HistoryAxisEnum": {
         "enum": [
           "state",
-          "status"
+          "status",
+          "reach"
         ],
         "type": "string",
-        "description": "* `state` - Lifecycle state\n* `status` - Publication status"
+        "description": "* `state` - Lifecycle state\n* `status` - Publication status\n* `reach` - Reach"
       },
       "ImageMetaStatusEnum": {
         "enum": [
@@ -1102,6 +1168,26 @@
             ],
             "description": "Whether create takes the opaque extra object: none (refused) | optional | required.\n\n* `none` - none\n* `optional` - optional\n* `required` - required"
           },
+          "read": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReadPolicyEnum"
+              }
+            ],
+            "description": "Who reads its posts: scope | author (the author and the processing side) | post (each post's own reach, sent on create).\n\n* `scope` - scope\n* `author` - author\n* `post` - post"
+          },
+          "reach_default": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReachEnum"
+              }
+            ],
+            "description": "The reach a post gets when create sends none (for scope and author kinds: that policy).\n\n* `scope` - scope\n* `author` - author"
+          },
+          "author_changes_reach": {
+            "type": "boolean",
+            "description": "A read 'post' kind whose authors may change a post's reach after creation (POST reach/)."
+          },
           "lifecycle": {
             "allOf": [
               {
@@ -1122,6 +1208,7 @@
         },
         "required": [
           "audience",
+          "author_changes_reach",
           "can_assign",
           "can_publish",
           "can_write",
@@ -1133,6 +1220,8 @@
           "lifecycle",
           "name",
           "premoderation",
+          "reach_default",
+          "read",
           "title"
         ]
       },
@@ -1288,6 +1377,12 @@
             "additionalProperties": {},
             "nullable": true,
             "description": "Opaque data for the kind's create hook (kind policy extra: none | optional | required); never stored by posts. Bounded by EXTRA_MAX_BYTES."
+          },
+          "reach": {
+            "type": "string",
+            "default": "",
+            "description": "Who reads it, for a kind with read 'post' only: scope | author; blank = the kind's reach_default. Another value is 400 posts_reach_invalid; any value for another kind is 400 posts_reach_not_allowed.",
+            "maxLength": 16
           }
         },
         "required": [
@@ -1490,6 +1585,18 @@
             "nullable": true,
             "description": "Read-only data the host attaches per kind (the kind's extra_reader); null when none."
           },
+          "reach": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReachEnum"
+              }
+            ],
+            "description": "Who reads it: scope (every reader of the scope the audience admits) or author (the author and the processing side). The kind's read policy, or the post's own for a read 'post' kind.\n\n* `scope` - scope\n* `author` - author"
+          },
+          "reach_editable": {
+            "type": "boolean",
+            "description": "THIS caller may POST reach/ now (a read 'post' kind and its reach_change rule)."
+          },
           "replayed": {
             "type": "boolean",
             "description": "True when client_key matched an earlier create: nothing was created (HTTP 200)."
@@ -1521,6 +1628,8 @@
           "kind",
           "overdue",
           "published_at",
+          "reach",
+          "reach_editable",
           "replayed",
           "scope_key",
           "scope_seq",
@@ -1766,6 +1875,18 @@
             "additionalProperties": {},
             "nullable": true,
             "description": "Read-only data the host attaches per kind (the kind's extra_reader); null when none."
+          },
+          "reach": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReachEnum"
+              }
+            ],
+            "description": "Who reads it: scope (every reader of the scope the audience admits) or author (the author and the processing side). The kind's read policy, or the post's own for a read 'post' kind.\n\n* `scope` - scope\n* `author` - author"
+          },
+          "reach_editable": {
+            "type": "boolean",
+            "description": "THIS caller may POST reach/ now (a read 'post' kind and its reach_change rule)."
           }
         },
         "required": [
@@ -1794,6 +1915,8 @@
           "kind",
           "overdue",
           "published_at",
+          "reach",
+          "reach_editable",
           "scope_key",
           "scope_seq",
           "state",
@@ -1832,6 +1955,36 @@
           "to_status"
         ]
       },
+      "ReachEnum": {
+        "enum": [
+          "scope",
+          "author"
+        ],
+        "type": "string",
+        "description": "* `scope` - scope\n* `author` - author"
+      },
+      "ReachRequest": {
+        "type": "object",
+        "properties": {
+          "reach": {
+            "type": "string",
+            "description": "scope | author (another value is 400 posts_reach_invalid). The current value is a no-op.",
+            "maxLength": 16
+          }
+        },
+        "required": [
+          "reach"
+        ]
+      },
+      "ReadPolicyEnum": {
+        "enum": [
+          "scope",
+          "author",
+          "post"
+        ],
+        "type": "string",
+        "description": "* `scope` - scope\n* `author` - author\n* `post` - post"
+      },
       "State": {
         "type": "object",
         "properties": {
@@ -1848,10 +2001,15 @@
           },
           "stops_due": {
             "type": "boolean",
-            "description": "Waiting on someone the due time does not measure: never overdue (terminal states too)."
+            "description": "Waiting on someone the due time does not measure: never overdue (finished states too)."
+          },
+          "finished": {
+            "type": "boolean",
+            "description": "The work is over: a terminal state, or a finished one that may still be left (a reopen). List filter finished=true|false."
           }
         },
         "required": [
+          "finished",
           "label",
           "name",
           "stops_due",
@@ -1938,7 +2096,11 @@
           },
           "stops_due": {
             "type": "boolean",
-            "description": "Waiting on someone the due time does not measure: never overdue (terminal states too)."
+            "description": "Waiting on someone the due time does not measure: never overdue (finished states too)."
+          },
+          "finished": {
+            "type": "boolean",
+            "description": "The work is over: a terminal state, or a finished one that may still be left (a reopen). List filter finished=true|false."
           },
           "note": {
             "allOf": [
@@ -1950,6 +2112,7 @@
           }
         },
         "required": [
+          "finished",
           "label",
           "name",
           "note",

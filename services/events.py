@@ -19,9 +19,20 @@ EVENT_STATE_CHANGED = "posts.post.state_changed"
 EVENT_STATUS_CHANGED = "posts.post.status_changed"
 EVENT_POST_PUBLISHED = "posts.post.published"
 EVENT_POST_ASSIGNED = "posts.post.assigned"
+EVENT_REACH_CHANGED = "posts.post.reach_changed"
+#: ``posts.post.state_changed`` ``via``: what moved the post.
+VIA_TRANSITION = "transition"
+VIA_ASSIGN = "assign"
 
 
-def post_created_payload(post) -> dict:
+def post_created_payload(post, reach: str | None = None) -> dict:
+    """``reach``: who reads it, ``scope`` or ``author`` (the effective
+    value); worked out from the post's kind when not given."""
+    if reach is None:
+        from ..kinds import get_kind
+        from .access import effective_reach
+
+        reach = effective_reach(post, get_kind(post.kind))
     return {
         "post_id": str(post.pk),
         "scope_key": post.scope_key,
@@ -31,6 +42,7 @@ def post_created_payload(post) -> dict:
         "status": post.status,
         "category": post.category,
         "scope_seq": post.scope_seq,
+        "reach": reach,
     }
 
 
@@ -44,7 +56,9 @@ def post_deleted_payload(post, actor_id: str) -> dict:
     }
 
 
-def state_changed_payload(post, change) -> dict:
+def state_changed_payload(post, change, *, via: str = VIA_TRANSITION, assignment_id=None) -> dict:
+    """``via``: ``transition`` or ``assign`` (an ``assign_moves`` move, with
+    the assignment's id)."""
     return {
         "post_id": str(post.pk),
         "scope_key": post.scope_key,
@@ -55,6 +69,22 @@ def state_changed_payload(post, change) -> dict:
         "actor_id": change.actor_id,
         "change_id": str(change.pk),
         "assignee_id": post.assignee_id,
+        "via": via,
+        "assignment_id": str(assignment_id) if assignment_id is not None else None,
+    }
+
+
+def reach_changed_payload(post, change) -> dict:
+    return {
+        "post_id": str(post.pk),
+        "scope_key": post.scope_key,
+        "kind": post.kind,
+        "author_id": str(post.author_id),
+        "assignee_id": post.assignee_id,
+        "from_reach": change.from_state,
+        "to_reach": change.to_state,
+        "actor_id": change.actor_id,
+        "change_id": str(change.pk),
     }
 
 
@@ -87,7 +117,9 @@ def published_payload(post, actor_id: str, *, first: bool) -> dict:
     }
 
 
-def assigned_payload(post, row) -> dict:
+def assigned_payload(post, row, state_change=None) -> dict:
+    """``state_change_id``: the ``assign_moves`` move this assignment made,
+    or null."""
     return {
         "post_id": str(post.pk),
         "scope_key": post.scope_key,
@@ -97,6 +129,7 @@ def assigned_payload(post, row) -> dict:
         "previous_assignee_id": row.previous_assignee_id,
         "actor_id": row.actor_id,
         "assignment_id": str(row.pk),
+        "state_change_id": str(state_change.pk) if state_change is not None else None,
     }
 
 
@@ -142,6 +175,7 @@ def notify_after_commit(notification_type: str, user_id: str, variables: dict) -
 def announce_important(post, kind, actor_id: str) -> None:
     """After commit: the kind's ``notify_important`` to every recipient of an
     important post's audience (``AUDIENCE_RECIPIENTS``), the actor excepted.
+    A post whose reach is ``author`` announces to nobody.
 
     Called on the FIRST publication only, so a replay or a republish sends
     nothing; ``dedup_key`` per (post, user) guards a redelivered request.
@@ -149,8 +183,11 @@ def announce_important(post, kind, actor_id: str) -> None:
     stays published (delivery is the notifications module's).
     """
     from ..conf import posts_settings
+    from .access import REACH_AUTHOR, effective_reach
 
     if not (post.important and kind.notify_important and posts_settings.NOTIFY):
+        return
+    if effective_reach(post, kind) == REACH_AUTHOR:
         return
 
     def _send():
@@ -189,7 +226,8 @@ def announce_important(post, kind, actor_id: str) -> None:
 
 __all__ = [
     "EVENT_POST_ASSIGNED", "EVENT_POST_CREATED", "EVENT_POST_DELETED", "EVENT_POST_PUBLISHED",
-    "EVENT_STATE_CHANGED", "EVENT_STATUS_CHANGED", "announce_important", "assigned_payload",
-    "notify_after_commit", "post_created_payload", "post_deleted_payload", "post_url",
-    "published_payload", "state_changed_payload", "status_changed_payload",
+    "EVENT_REACH_CHANGED", "EVENT_STATE_CHANGED", "EVENT_STATUS_CHANGED", "VIA_ASSIGN", "VIA_TRANSITION",
+    "announce_important", "assigned_payload", "notify_after_commit", "post_created_payload",
+    "post_deleted_payload", "post_url", "published_payload", "reach_changed_payload",
+    "state_changed_payload", "status_changed_payload",
 ]

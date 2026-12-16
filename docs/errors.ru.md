@@ -1,6 +1,6 @@
 # Errors — Русский
 
-`77` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
+`79` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
 
 | Код | Статус | Параметры | Действие | Текст |
 |---|---|---|---|---|
@@ -35,6 +35,8 @@
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | Это изображение не является корректной ссылкой на загрузку |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | У этого вида поста нет статуса, который можно изменить |
 | `error.400.posts_note_required` | 400 | — | `fix_input` | Укажите причину изменения |
+| `error.400.posts_reach_invalid` | 400 | — | `fix_input` | Выберите, кто читает пост: всё пространство или только те, кто его обрабатывает |
+| `error.400.posts_reach_not_allowed` | 400 | — | `fix_input` | Для этого вида поста круг читателей не выбирается отдельно |
 | `error.400.posts_status_not_allowed` | 400 | `status` | `fix_input` | Пост этого вида нельзя сохранить как {status} |
 | `error.400.posts_title_not_allowed` | 400 | — | `fix_input` | У этого вида поста нет заголовка |
 | `error.400.posts_title_required` | 400 | — | `fix_input` | Для этого вида поста нужен заголовок |

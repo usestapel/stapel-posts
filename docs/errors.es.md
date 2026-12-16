@@ -1,6 +1,6 @@
 # Errors — Español
 
-`77` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`79` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
@@ -35,6 +35,8 @@
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | Esta imagen no es una referencia de subida válida |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | Este tipo de publicación no tiene un estado que cambiar |
 | `error.400.posts_note_required` | 400 | — | `fix_input` | Indica el motivo del cambio |
+| `error.400.posts_reach_invalid` | 400 | — | `fix_input` | Elige quién lee la publicación: todo el espacio o solo quienes la gestionan |
+| `error.400.posts_reach_not_allowed` | 400 | — | `fix_input` | En este tipo de publicación no se elige quién la lee |
 | `error.400.posts_status_not_allowed` | 400 | `status` | `fix_input` | Una publicación de este tipo no se puede guardar como {status} |
 | `error.400.posts_title_not_allowed` | 400 | — | `fix_input` | Este tipo de publicación no lleva título |
 | `error.400.posts_title_required` | 400 | — | `fix_input` | Este tipo de publicación necesita un título |

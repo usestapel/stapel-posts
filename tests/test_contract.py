@@ -34,6 +34,7 @@ STABLE_COMPONENTS = {
     "KindResponse", "Lifecycle", "AudiencePreviewResponse",
     "PostCreateResponse", "Transition", "AssigneeCandidatesResponse", "NotePolicyEnum",
     "PresencePolicyEnum", "AttentionBucketEnum", "NullEnum", "StatusReasonEnum",
+    "ReachRequest", "ReachEnum", "ReadPolicyEnum",
 }
 
 

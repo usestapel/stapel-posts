@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "posts.post.reach_changed",
+  "description": "Who reads a post of a read 'post' kind changed; one event per reach history row. Identity only.",
+  "type": "object",
+  "required": [
+    "post_id",
+    "scope_key",
+    "kind",
+    "author_id",
+    "assignee_id",
+    "from_reach",
+    "to_reach",
+    "actor_id",
+    "change_id"
+  ],
+  "properties": {
+    "post_id": {
+      "type": "string"
+    },
+    "scope_key": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "author_id": {
+      "type": "string"
+    },
+    "assignee_id": {
+      "type": "string"
+    },
+    "from_reach": {
+      "type": "string",
+      "description": "The stored reach before the change: scope, author, or '' (unstamped, read as author)."
+    },
+    "to_reach": {
+      "type": "string",
+      "enum": [
+        "scope",
+        "author"
+      ]
+    },
+    "actor_id": {
+      "type": "string"
+    },
+    "change_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

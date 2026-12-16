@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "posts.post.state_changed",
-  "description": "A post moved along its lifecycle; one event per history row.",
+  "description": "A post moved along its lifecycle; one event per history row. via: transition (POST transition/) or assign (an assign_moves move made by an assignment, assignment_id set).",
   "type": "object",
   "required": [
     "post_id",
@@ -12,7 +12,9 @@
     "to_state",
     "actor_id",
     "change_id",
-    "assignee_id"
+    "assignee_id",
+    "via",
+    "assignment_id"
   ],
   "properties": {
     "post_id": {
@@ -41,6 +43,20 @@
     },
     "assignee_id": {
       "type": "string"
+    },
+    "via": {
+      "type": "string",
+      "enum": [
+        "transition",
+        "assign"
+      ]
+    },
+    "assignment_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The assignment that made the move (via assign); null for a transition."
     }
   },
   "additionalProperties": false

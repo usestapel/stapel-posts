@@ -9,7 +9,7 @@ from rest_framework import serializers
 from stapel_core.media.drf import VariantMetaSerializer
 
 from . import models as m
-from .kinds import EXTRA_POLICIES, NOTE_POLICIES, TITLE_POLICIES
+from .kinds import EXTRA_POLICIES, NOTE_POLICIES, REACHES, READ_POLICIES, TITLE_POLICIES
 from .services.posts import ATTENTION_BUCKETS
 from .services.publication import STATUS_REASONS
 
@@ -47,7 +47,10 @@ class StateSerializer(serializers.Serializer):
     label = serializers.CharField(max_length=255, allow_blank=True)
     terminal = serializers.BooleanField()
     stops_due = serializers.BooleanField(
-        help_text="Waiting on someone the due time does not measure: never overdue (terminal states too).")
+        help_text="Waiting on someone the due time does not measure: never overdue (finished states too).")
+    finished = serializers.BooleanField(
+        help_text="The work is over: a terminal state, or a finished one that may still be left (a reopen). "
+                  "List filter finished=true|false.")
 
 
 class TransitionSerializer(StateSerializer):
@@ -127,6 +130,12 @@ class PostResponseSerializer(serializers.Serializer):
     extra = serializers.DictField(
         allow_null=True,
         help_text="Read-only data the host attaches per kind (the kind's extra_reader); null when none.")
+    reach = serializers.ChoiceField(
+        choices=REACHES,
+        help_text="Who reads it: scope (every reader of the scope the audience admits) or author (the author "
+                  "and the processing side). The kind's read policy, or the post's own for a read 'post' kind.")
+    reach_editable = serializers.BooleanField(
+        help_text="THIS caller may POST reach/ now (a read 'post' kind and its reach_change rule).")
 
 
 class PostCreateResponseSerializer(PostResponseSerializer):
@@ -175,6 +184,11 @@ class PostCreateRequestSerializer(serializers.Serializer):
         required=False, allow_null=True, default=None,
         help_text="Opaque data for the kind's create hook (kind policy extra: none | optional | "
                   "required); never stored by posts. Bounded by EXTRA_MAX_BYTES.")
+    reach = serializers.CharField(
+        max_length=m.REACH_MAX_LENGTH, required=False, allow_blank=True, default="",
+        help_text="Who reads it, for a kind with read 'post' only: scope | author; blank = the kind's "
+                  "reach_default. Another value is 400 posts_reach_invalid; any value for another kind is "
+                  "400 posts_reach_not_allowed.")
 
 
 class PostUpdateRequestSerializer(serializers.Serializer):
@@ -194,6 +208,12 @@ class TransitionRequestSerializer(serializers.Serializer):
     note = serializers.CharField(max_length=m.NOTE_MAX_LENGTH, required=False, allow_blank=True, default="")
     from_state = serializers.CharField(max_length=m.STATE_MAX_LENGTH, required=False, allow_blank=True,
                                        default="")
+
+
+class ReachRequestSerializer(serializers.Serializer):
+    reach = serializers.CharField(
+        max_length=m.REACH_MAX_LENGTH,
+        help_text="scope | author (another value is 400 posts_reach_invalid). The current value is a no-op.")
 
 
 class PublicationRequestSerializer(serializers.Serializer):
@@ -242,6 +262,15 @@ class KindResponseSerializer(serializers.Serializer):
     extra = serializers.ChoiceField(
         choices=EXTRA_POLICIES,
         help_text="Whether create takes the opaque extra object: none (refused) | optional | required.")
+    read = serializers.ChoiceField(
+        choices=READ_POLICIES,
+        help_text="Who reads its posts: scope | author (the author and the processing side) | post (each "
+                  "post's own reach, sent on create).")
+    reach_default = serializers.ChoiceField(
+        choices=REACHES,
+        help_text="The reach a post gets when create sends none (for scope and author kinds: that policy).")
+    author_changes_reach = serializers.BooleanField(
+        help_text="A read 'post' kind whose authors may change a post's reach after creation (POST reach/).")
     lifecycle = LifecycleSerializer(allow_null=True)
     can_write = serializers.BooleanField()
     can_publish = serializers.BooleanField()

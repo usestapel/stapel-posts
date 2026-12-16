@@ -104,7 +104,7 @@
       "intent": "One transition rule from its settings form (bare target, [to, actor] or {to, actor, note}) as a Rule; raises InvalidRule. System check E002 reports what it refuses."
     }
   ],
-  "operations_total": 14,
+  "operations_total": 15,
   "requires": [
     {
       "module": "stapel-core",

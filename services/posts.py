@@ -29,6 +29,8 @@ from ..errors import (
     ERR_400_IMAGE_REF_INVALID,
     ERR_400_NO_LIFECYCLE,
     ERR_400_NOTE_REQUIRED,
+    ERR_400_REACH_INVALID,
+    ERR_400_REACH_NOT_ALLOWED,
     ERR_400_STATUS_NOT_ALLOWED,
     ERR_400_TITLE_NOT_ALLOWED,
     ERR_400_TITLE_REQUIRED,
@@ -40,10 +42,12 @@ from ..errors import (
     ERR_409_TRANSITION_NOT_ALLOWED,
 )
 from .. import hooks
-from ..kinds import Kind, UnknownKind, get_kind, kind_names
+from ..kinds import REACHES, Kind, UnknownKind, get_kind, kind_names
 from ..models import IMAGE_REF_MAX_LENGTH, ContentStatus, HistoryAxis, Post, PostCounter, PostStateChange
 from . import PostsError, audience, events
 from .access import (
+    READ_POST,
+    REACH_SCOPE,
     STAGED_STATUSES,
     bypasses_audience,
     can_read_scope,
@@ -57,6 +61,8 @@ from .access import (
     may_write,
     not_found,
     require_writer,
+    effective_reach,
+    may_change_reach,
     sees_all_of_kind,
     viewer_id,
 )
@@ -86,14 +92,21 @@ def kind_or_400(name: str) -> Kind:
 
 
 def _visible_q(request, scope_key: str, kind: Kind, viewer: str | None) -> Q:
-    """Rows of ``kind`` the caller may see, every status but deleted."""
+    """Rows of ``kind`` the caller may see, every status but deleted: the
+    SQL twin of :func:`~stapel_posts.services.access.can_see`."""
     own = Q(author_id=viewer) if viewer is not None else Q(pk__in=[])
     published = Q(status=ContentStatus.PUBLISHED)
-    if not sees_all_of_kind(request, scope_key, kind):
+    sees_all = sees_all_of_kind(request, scope_key, kind)
+    if not sees_all and kind.read != READ_POST:
         published &= own
-    elif not bypasses_audience(request, scope_key, kind):
-        keys = audience.member_keys(request, scope_key) if kind.audience else []
-        published &= own | audience.visible_q(keys)
+    else:
+        if not sees_all:
+            # A post kind: a row whose reach is not exactly "scope"
+            # (unstamped included) is its author's and the processing side's.
+            published &= own | Q(reach=REACH_SCOPE)
+        if not bypasses_audience(request, scope_key, kind):
+            keys = audience.member_keys(request, scope_key) if kind.audience else []
+            published &= own | audience.visible_q(keys)
     staged = Q(status__in=STAGED_STATUSES)
     if not is_publisher(request, scope_key, kind):
         staged &= own
@@ -106,12 +119,13 @@ def _visible_q(request, scope_key: str, kind: Kind, viewer: str | None) -> Q:
 def listing(request, *, kinds=None, state: str = "", states=None, mine: bool = False,
             overdue: bool | None = None, statuses=None, categories=None,
             terminal: bool | None = None, expired: str = "false", assignee: str = "",
-            q: str = "", ordering: str = "newest") -> QuerySet:
+            q: str = "", ordering: str = "newest", finished: bool | None = None) -> QuerySet:
     """Posts of the caller's scope they may see, in ``ordering``.
 
     Defaults are the reader's feed: published, not expired. A ``read:
     author`` kind contributes only the caller's own posts unless they
-    process, publish or moderate that kind; an addressed post only reaches
+    process, publish or moderate that kind, a ``read: post`` kind also its
+    posts whose reach is ``scope``; an addressed post only reaches
     the audience it names (one resolver call per request, filtered in SQL).
     Rows of a kind no longer registered are not listed.
     """
@@ -136,6 +150,8 @@ def listing(request, *, kinds=None, state: str = "", states=None, mine: bool = F
         qs = _filter_overdue(qs, overdue)
     if terminal is not None:
         qs = qs.filter(_pairs_q(_terminal_pairs())) if terminal else qs.exclude(_pairs_q(_terminal_pairs()))
+    if finished is not None:
+        qs = qs.filter(_pairs_q(_finished_pairs())) if finished else qs.exclude(_pairs_q(_finished_pairs()))
     now = timezone.now()
     lapsed = Q(expires_at__isnull=False, expires_at__lte=now)
     if expired == "true":
@@ -178,6 +194,10 @@ def _terminal_pairs() -> list[tuple[str, str]]:
     return _lifecycle_pairs(lambda lc, s: lc.is_terminal(s))
 
 
+def _finished_pairs() -> list[tuple[str, str]]:
+    return _lifecycle_pairs(lambda lc, s: lc.is_finished(s))
+
+
 def _stopped_pairs() -> list[tuple[str, str]]:
     return _lifecycle_pairs(lambda lc, s: lc.stops_due(s))
 
@@ -206,7 +226,7 @@ def attention_bucket(post, kind: Kind, now: datetime.datetime | None = None) -> 
     lc = kind.lifecycle
     if lc is None:
         return None
-    if lc.is_terminal(post.state):
+    if lc.is_finished(post.state):
         rank = RANK_CLOSED
     elif lc.stops_due(post.state):
         rank = RANK_PAUSED
@@ -222,11 +242,11 @@ def attention_bucket(post, kind: Kind, now: datetime.datetime | None = None) -> 
 def attention_rank(now: datetime.datetime) -> Case:
     """0 overdue (due passed, clock running) · 1 waiting for pickup (initial
     state or nobody assigned) · 2 other open · 3 paused (a ``stops_due``
-    state: waiting on the author) · 4 terminal."""
-    terminal = _pairs_q(_terminal_pairs())
-    paused = _pairs_q(_stopped_pairs()) & ~terminal
+    state: waiting on the author) · 4 finished (terminal or ``finished``)."""
+    finished = _pairs_q(_finished_pairs())
+    paused = _pairs_q(_stopped_pairs()) & ~finished
     return Case(
-        When(terminal, then=Value(RANK_CLOSED)),
+        When(finished, then=Value(RANK_CLOSED)),
         When(paused, then=Value(RANK_PAUSED)),
         When(Q(due_at__lt=now), then=Value(RANK_OVERDUE)),
         When(_pairs_q(_initial_pairs()) | Q(assignee_id=""), then=Value(RANK_WAITING)),
@@ -447,10 +467,12 @@ def _clean_extra(kind: Kind, extra) -> dict:
 def create_post(request, *, kind: str, title: str = "", body: str = "", images=None,
                 cover: str = "", category: str = "", audience_keys=None, expires_at=None,
                 important: bool = False, client_key: str = "",
-                status: str = ContentStatus.PUBLISHED, extra=None) -> tuple[Post, bool]:
+                status: str = ContentStatus.PUBLISHED, extra=None, reach=None) -> tuple[Post, bool]:
     """Create a post; ``(post, created)``. A replayed ``client_key`` returns
     the post it created first, unchanged, emits nothing and runs no hook; a
     key first used in another scope is 409 ``posts_client_key_reused``.
+    ``reach`` (``scope`` | ``author``) is for a ``read: post`` kind only;
+    absent, the kind's ``reach_default``.
     ``extra`` goes to the kind's ``create_hook`` inside the transaction and
     is not stored here (``hooks``)."""
     author = require_writer(request)
@@ -462,6 +484,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
     existing = _replay(author, policy.name, client_key, scope_key)
     if existing is not None:
         return existing, False
+    reach = _create_reach(policy, reach)
     status = str(status or ContentStatus.PUBLISHED)
     if status not in CREATE_STATUSES:
         raise PostsError(400, ERR_400_STATUS_NOT_ALLOWED, {"status": status[:32]})
@@ -486,7 +509,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
                 scope_key=scope_key, kind=policy.name, author_id=author, title=title, body=body,
                 images=refs, cover=cover, state=lc.initial if lc else "", status=status,
                 category=category, audience=keys, expires_at=expires_at, important=bool(important),
-                client_key=client_key, scope_seq=next_scope_seq(scope_key, policy.name),
+                client_key=client_key, scope_seq=next_scope_seq(scope_key, policy.name), reach=reach,
             )
             audience.write_index(post, keys)
             PostStateChange.objects.create(post=post, axis=HistoryAxis.STATUS, from_state="",
@@ -500,7 +523,7 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
                 post.published_at = post.created_at
             post.save(update_fields=["state_changed_at", "due_at", "published_at"])
             hooks.run_create_hook(post=post, kind=policy, extra=extra, request=request)
-            emit(events.EVENT_POST_CREATED, events.post_created_payload(post), key=str(post.pk))
+            emit(events.EVENT_POST_CREATED, events.post_created_payload(post, effective_reach(post, policy)), key=str(post.pk))
             if status == ContentStatus.PUBLISHED:
                 emit(events.EVENT_POST_PUBLISHED, events.published_payload(post, author, first=True),
                      key=str(post.pk))
@@ -512,6 +535,21 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
     if status == ContentStatus.PUBLISHED:
         events.announce_important(post, policy, author)
     return post, True
+
+
+def _create_reach(kind: Kind, reach) -> str:
+    """The reach stored on create: a ``read: post`` kind's chosen or default
+    value; ``""`` for every other kind, which refuses one."""
+    reach = str(reach or "").strip()
+    if kind.read != READ_POST:
+        if reach:
+            raise PostsError(400, ERR_400_REACH_NOT_ALLOWED)
+        return ""
+    if not reach:
+        return kind.reach_default
+    if reach not in REACHES:
+        raise PostsError(400, ERR_400_REACH_INVALID, {"reach": reach[:16]})
+    return reach
 
 
 def author_may_edit(post, kind: Kind, *, publishes_own: bool = True) -> bool:
@@ -651,17 +689,51 @@ def transition(request, post_id, *, to_state: str, note: str = "",
         post.state = to_state
         post.state_changed_at = change.created_at
         post.save(update_fields=["state", "state_changed_at", "updated_at"])
-        emit(events.EVENT_STATE_CHANGED, events.state_changed_payload(post, change), key=str(post.pk))
-    if actor != str(post.author_id):
-        events.notify_after_commit(kind.notify_state_change, post.author_id, {
-            "post_id": str(post.pk),
-            "title": post.title,
-            "from_state": change.from_state,
-            "to_state": change.to_state,
-            "to_label": lc.label(change.to_state),
-            "note": change.note,
-            "post_url": events.post_url(post.pk),
-        })
+        emit(events.EVENT_STATE_CHANGED, events.state_changed_payload(post, change, via=events.VIA_TRANSITION),
+             key=str(post.pk))
+    notify_state_change(post, kind, change)
+    return change
+
+
+def notify_state_change(post, kind: Kind, change) -> None:
+    """After commit: the kind's ``notify_state_change`` to the author, unless
+    they moved the post themselves."""
+    if change.actor_id == str(post.author_id):
+        return
+    events.notify_after_commit(kind.notify_state_change, post.author_id, {
+        "post_id": str(post.pk),
+        "title": post.title,
+        "from_state": change.from_state,
+        "to_state": change.to_state,
+        "to_label": kind.lifecycle.label(change.to_state),
+        "note": change.note,
+        "post_url": events.post_url(post.pk),
+    })
+
+
+def set_reach(request, post_id, *, reach: str) -> PostStateChange | None:
+    """Change who reads a post of a ``read: post`` kind: ``scope`` or
+    ``author``. Who may is the kind's ``reach_change``. One history row
+    (axis ``reach``) and one ``posts.post.reach_changed`` per real change;
+    asking for the current reach is a no-op (``None``)."""
+    actor = require_writer(request)
+    reach = str(reach or "").strip()
+    with mutate_and_emit() as emit:
+        post, kind = _locked(request, post_id)
+        if kind.read != READ_POST:
+            raise PostsError(400, ERR_400_REACH_NOT_ALLOWED)
+        if reach not in REACHES:
+            raise PostsError(400, ERR_400_REACH_INVALID, {"reach": reach[:16]})
+        if not may_change_reach(request, post, kind):
+            raise forbidden()
+        if post.reach == reach:
+            return None
+        change = PostStateChange.objects.create(
+            post=post, axis=HistoryAxis.REACH, from_state=post.reach, to_state=reach, actor_id=actor,
+        )
+        post.reach = reach
+        post.save(update_fields=["reach", "updated_at"])
+        emit(events.EVENT_REACH_CHANGED, events.reach_changed_payload(post, change), key=str(post.pk))
     return change
 
 
@@ -692,5 +764,5 @@ __all__ = [
     "ORDERINGS", "allowed_moves", "attention_bucket", "attention_rank", "author_may_edit",
     "check_content", "check_post_complete", "clean_images", "create_post", "delete_post",
     "due_hours_for", "get_visible", "history", "is_expired", "is_overdue", "kind_or_400", "listing", "may_delete",
-    "next_scope_seq", "offered_moves", "transition", "update_post",
+    "next_scope_seq", "notify_state_change", "offered_moves", "set_reach", "transition", "update_post",
 ]

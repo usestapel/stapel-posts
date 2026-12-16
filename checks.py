@@ -1,12 +1,14 @@
 """Django system checks for stapel-posts.
 
-- E001  a ``KINDS`` policy holds an unknown value or names a lifecycle that
-        ``LIFECYCLES`` does not define.
+- E001  a ``KINDS`` policy holds an unknown value (``read``, ``reach_default``,
+        ``reach_change`` included) or names a lifecycle that ``LIFECYCLES``
+        does not define.
 - E002  a ``LIFECYCLES`` entry is inconsistent: ``initial`` not a state, a
         transition from/to an unknown state, a self-loop, a terminal state
-        with outgoing transitions, or an unreadable rule (an actor that is
+        with outgoing transitions, an unreadable rule (an actor that is
         neither ``author`` nor ``capability:<name>``, a bare target with no
-        ``transition_capability``).
+        ``transition_capability``), or an ``assign_moves`` entry from or to
+        an unknown state.
 - E003  ``MAX_IMAGES`` outside 0..100 or ``MAX_BODY_LENGTH`` outside 1..20000.
 - E004  ``SCOPE_PROVIDER`` is not a ``ScopeProvider``.
 - E005 / W002  the shipped single-scope provider in a deployment that has
@@ -33,7 +35,16 @@ from .models import BODY_COLUMN_MAX_LENGTH
 @checks.register(checks.Tags.compatibility)
 def check_kinds(app_configs, **kwargs):
     from .conf import posts_settings
-    from .kinds import AUTHOR_MOVE_POLICIES, EDIT_POLICIES, EXTRA_POLICIES, READ_POLICIES, TITLE_POLICIES, kind_policies
+    from .kinds import (
+        AUTHOR_MOVE_POLICIES,
+        EDIT_POLICIES,
+        EXTRA_POLICIES,
+        REACHES,
+        READ_POLICIES,
+        TITLE_POLICIES,
+        get_kind,
+        kind_policies,
+    )
 
     lifecycles = dict(posts_settings.LIFECYCLES or {})
     findings = []
@@ -43,14 +54,17 @@ def check_kinds(app_configs, **kwargs):
             problems.append(f"title must be one of {TITLE_POLICIES}")
         if policy.get("read") not in READ_POLICIES:
             problems.append(f"read must be one of {READ_POLICIES}")
+        if policy.get("reach_default") not in REACHES:
+            problems.append(f"reach_default must be one of {REACHES}")
+        problems += _reach_change_problems(policy.get("reach_change"), get_kind(name).reach_change)
         if policy.get("author_edits") not in EDIT_POLICIES:
             problems.append(f"author_edits must be one of {EDIT_POLICIES}")
         lc = policy.get("lifecycle") or ""
         if lc and lc not in lifecycles:
             problems.append(f"lifecycle {lc!r} is not in LIFECYCLES")
-        if policy.get("read") == "author" and not (
+        if policy.get("read") in ("author", "post") and not (
                 lc or policy.get("moderate_capability") or policy.get("publish_capability")):
-            problems.append("read='author' needs a lifecycle, a moderate_capability or a "
+            problems.append(f"read={policy.get('read')!r} needs a lifecycle, a moderate_capability or a "
                             "publish_capability, or nobody but the author can ever see it")
         if not isinstance(policy.get("categories") or {}, (dict, list, tuple)):
             problems.append("categories must be a dict {key: {label}} or a list of keys")
@@ -70,6 +84,18 @@ def check_kinds(app_configs, **kwargs):
                 f"STAPEL_POSTS['KINDS'][{name!r}]: {problem}.", id="stapel_posts.E001",
             ))
     return findings
+
+
+def _reach_change_problems(raw, readable) -> list[str]:
+    """``readable``: the actors the kind parsed out of ``raw``."""
+    if raw in (None, "", "never"):
+        return []
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple)):
+        return ["reach_change must be 'never', 'author', 'capability:<name>' or a list of the last two"]
+    return [f"reach_change entry {item!r} is neither 'author' nor 'capability:<name>'"
+            for item in raw if item not in readable]
 
 
 @checks.register(checks.Tags.security)
@@ -142,6 +168,17 @@ def check_lifecycles(app_configs, **kwargs):
                     problems.append(f"transition to unknown state {rule.to!r}")
                 elif rule.to == src:
                     problems.append(f"self-loop on {src!r}")
+        moves = raw.get("assign_moves") or {}
+        if not isinstance(moves, dict):
+            problems.append("assign_moves must be a dict {from state: to state}")
+            moves = {}
+        for src, dst in moves.items():
+            if src not in states:
+                problems.append(f"assign_moves from unknown state {src!r}")
+            if dst not in states:
+                problems.append(f"assign_moves to unknown state {dst!r}")
+            elif dst == src:
+                problems.append(f"assign_moves self-loop on {src!r}")
         for problem in problems:
             findings.append(checks.Error(
                 f"STAPEL_POSTS['LIFECYCLES'][{name!r}]: {problem}.", id="stapel_posts.E002",

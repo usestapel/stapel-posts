@@ -50,18 +50,24 @@ def _state(lifecycle, name: str) -> StateDTO | None:
     if lifecycle is None or not name:
         return None
     return StateDTO(name=name, label=lifecycle.label(name), terminal=lifecycle.is_terminal(name),
-                    stops_due=lifecycle.stops_due(name))
+                    stops_due=lifecycle.stops_due(name), finished=lifecycle.is_finished(name))
 
 
 def _transition(lifecycle, name: str, note: str) -> TransitionDTO:
     return TransitionDTO(name=name, label=lifecycle.label(name), terminal=lifecycle.is_terminal(name),
-                         stops_due=lifecycle.stops_due(name), note=note)
+                         stops_due=lifecycle.stops_due(name), finished=lifecycle.is_finished(name), note=note)
 
 
 def _status(name: str) -> StateDTO | None:
     if not name:
         return None
     return StateDTO(name=name, label="", terminal=name == "deleted")
+
+
+def _reach(name: str) -> StateDTO | None:
+    if not name:
+        return None
+    return StateDTO(name=name, label="", terminal=False)
 
 
 def _category(kind, key: str) -> CategoryDTO | None:
@@ -81,7 +87,15 @@ class PostPresenter:
 
         from .kinds import UnknownKind, get_kind
         from .models import ContentStatus
-        from .services.access import is_publisher, may_act, may_moderate, may_publish_own, viewer_id
+        from .services.access import (
+            effective_reach,
+            is_publisher,
+            may_act,
+            may_change_reach,
+            may_moderate,
+            may_publish_own,
+            viewer_id,
+        )
         from .services.assignment import may_assign_post
         from .services.enrich import author_cards, image_objects
         from .services.posts import (
@@ -165,6 +179,8 @@ class PostPresenter:
                 status_reason=status_reason(post, last),
                 status_note=(last.note if status_reason(post, last) else ""),
                 extra=extras.get(post.pk),
+                reach=effective_reach(post, kind),
+                reach_editable=may_change_reach(request, post, kind),
             ))
         return out
 
@@ -181,6 +197,8 @@ class StateChangePresenter:
         for c in changes:
             if c.axis == "status":
                 from_state, to_state = _status(c.from_state), _status(c.to_state)
+            elif c.axis == "reach":
+                from_state, to_state = _reach(c.from_state), _reach(c.to_state)
             else:
                 from_state = _state(lifecycle, c.from_state)
                 to_state = _state(lifecycle, c.to_state) or StateDTO(name=c.to_state, label="", terminal=False)
@@ -236,6 +254,7 @@ class KindPresenter:
     """Kinds -> KindDTOs for one request's viewer in its scope."""
 
     def present_many(self, kinds, request, scope_key: str) -> list[KindDTO]:
+        from .kinds import ACTOR_AUTHOR
         from .services.access import is_publisher, may_assign, may_publish_own, may_write
 
         out = []
@@ -257,6 +276,10 @@ class KindPresenter:
                 can_publish=may_publish_own(request, scope_key, kind) or is_publisher(request, scope_key, kind),
                 can_assign=may_assign(request, scope_key, kind),
                 extra=kind.extra,
+                read=kind.read,
+                reach_default=(kind.reach_default if kind.read == "post"
+                               else "author" if kind.read == "author" else "scope"),
+                author_changes_reach=kind.read == "post" and ACTOR_AUTHOR in kind.reach_change,
             ))
         return out
 

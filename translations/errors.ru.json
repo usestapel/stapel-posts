@@ -14,6 +14,8 @@
   "error.400.posts_image_ref_invalid": "Это изображение не является корректной ссылкой на загрузку",
   "error.400.posts_no_lifecycle": "У этого вида поста нет статуса, который можно изменить",
   "error.400.posts_note_required": "Укажите причину изменения",
+  "error.400.posts_reach_invalid": "Выберите, кто читает пост: всё пространство или только те, кто его обрабатывает",
+  "error.400.posts_reach_not_allowed": "Для этого вида поста круг читателей не выбирается отдельно",
   "error.400.posts_status_not_allowed": "Пост этого вида нельзя сохранить как {status}",
   "error.400.posts_title_not_allowed": "У этого вида поста нет заголовка",
   "error.400.posts_title_required": "Для этого вида поста нужен заголовок",

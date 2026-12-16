@@ -4,6 +4,67 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [Unreleased]
+
+Per-post reach, finished states, assign moves. Compatible: a host that sets
+none of the new keys gets the 0.3.0 answers plus additive fields, except
+the important-post fix below.
+
+- **Per-post reach.** A kind may say `read: "post"`: each post is read by
+  the whole scope (`reach: "scope"`) or by its author and the processing
+  side only (`reach: "author"`). New kind keys `reach_default`
+  (`scope` | `author`, default `author`) and `reach_change` (`never`
+  default | `author` | `capability:<name>` | a list of the last two). The
+  author chooses on create (`reach` in `POST posts/`); `POST
+  posts/<id>/reach/ {"reach"}` changes it (`services.posts.set_reach`):
+  one history row on the new `reach` axis, one `posts.post.reach_changed`,
+  the current value a no-op. New error keys `error.400.posts_reach_invalid`
+  and `error.400.posts_reach_not_allowed` (ru, es).
+- **One rule, fail-closed.** `services.access.effective_reach(post, kind)`;
+  an unstamped or unknown stored value reads as `author`. `can_see` and the
+  list's `_visible_q` apply it, so the single read, lists, search, counts,
+  history, assignments, assignees, the discussion door, `posts.subject_cards`
+  with a viewer and `readers_among` all follow it.
+  `access.is_processing_side` is the processing-side test split out of
+  `sees_all_of_kind`, which keeps its 0.3.0 answers for `scope` and
+  `author` kinds.
+- **Wire, additive.** `PostResponse.reach` (effective, always `scope` |
+  `author`) and `reach_editable`; `KindResponse.read`, `reach_default`,
+  `author_changes_reach`; history `axis` gains `reach` (enum
+  `HistoryAxisEnum`); new components `ReachRequest`, `ReachEnum`,
+  `ReadPolicyEnum`. `posts.post.created` gains `reach`.
+- **Fix: an important post nobody else may read is announced to nobody.**
+  `announce_important` sent `notify_important` to the whole audience even
+  for a `read: "author"` kind, whose recipients could not open the post;
+  a post whose effective reach is `author` now announces to nobody.
+- **Finished states.** A lifecycle state may carry `finished: true`: the work
+  is over but the state may be left again (a reopen), unlike `terminal`,
+  which keeps its meaning and its E002 rule. `Lifecycle.is_finished` (true
+  for terminal states too); a finished state stops the due clock and ranks
+  `closed` in `ordering=attention`. List filter `finished=true|false`;
+  `State` / `Transition` objects gain `finished`.
+- **Assign moves.** Lifecycle key `assign_moves: {"<from>": "<to>"}`:
+  assigning someone to a post in `<from>` moves it to `<to>` in the same
+  transaction and lock (one state history row by the assigner, the
+  author's `notify_state_change`), on the assign capability alone.
+  Unassigning moves nothing. `posts.post.state_changed` gains `via`
+  (`transition` | `assign`) and `assignment_id`; `posts.post.assigned`
+  gains `state_change_id` (null when nothing moved). E002 checks both
+  states.
+- **Checks.** E001 knows `read: "post"` and validates `reach_default` /
+  `reach_change` (a `read: "post"` kind needs a processing side, as
+  `author` does). E002 validates `assign_moves`.
+- **Migration `0005_post_reach`**: `AddField Post.reach` (`varchar(16)`,
+  `db_default ''`, so rows written by the previous release during a rolling
+  deploy are valid) and an `AlterField` of `PostStateChange.axis` that only
+  adds the `reach` choice (no DDL). No backfill.
+- **Upgrade.** Nothing to do for kinds that stay `scope` / `author`. Rows of
+  a kind switched to `read: "post"` are private until the host stamps
+  `reach` (`Post.objects.filter(kind=..., reach="").update(reach="scope")`
+  in the host's own data migration or command; no history, no event).
+  Consumers that validate `posts.post.*` payloads against a copied schema
+  take the new fields from `schemas/emits/`.
+
 ## [0.3.0] - 2026-12-16
 
 Post photos are claimed. **Breaking for deployments** (floors, backfill); the

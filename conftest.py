@@ -130,7 +130,8 @@ def captured_events():
         collected.append(event)
 
     names = ["posts.post.created", "posts.post.deleted", "posts.post.state_changed",
-             "posts.post.status_changed", "posts.post.published", "posts.post.assigned"]
+             "posts.post.status_changed", "posts.post.published", "posts.post.assigned",
+             "posts.post.reach_changed"]
     for name in names:
         subscribe_action(name, _handler)
     try:

@@ -11,7 +11,8 @@
     "state",
     "status",
     "category",
-    "scope_seq"
+    "scope_seq",
+    "reach"
   ],
   "properties": {
     "post_id": {
@@ -41,6 +42,14 @@
         "integer",
         "null"
       ]
+    },
+    "reach": {
+      "type": "string",
+      "enum": [
+        "scope",
+        "author"
+      ],
+      "description": "Who reads it: the whole scope, or the author and the processing side (the effective value)."
     }
   },
   "additionalProperties": false

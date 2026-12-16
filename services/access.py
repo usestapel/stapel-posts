@@ -9,12 +9,14 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from ..errors import ERR_403_FORBIDDEN, ERR_403_WRITE_REQUIRES_ACCOUNT, ERR_404_POST_NOT_FOUND
-from ..kinds import ACTOR_AUTHOR, Kind
+from ..kinds import ACTOR_AUTHOR, ACTOR_CAPABILITY_PREFIX, REACHES, Kind
 from ..models import ContentStatus
 from ..scope import get_scope_provider
 from . import PostsError
 
 _CACHE_ATTR = "_stapel_posts_capabilities"
+READ_AUTHOR, READ_POST = "author", "post"
+REACH_SCOPE, REACH_AUTHOR = REACHES
 
 
 def viewer_id(request) -> str | None:
@@ -128,16 +130,47 @@ def may_publish_own(request, scope_key: str, kind: Kind) -> bool:
     return may_write(request, scope_key, kind)
 
 
-def sees_all_of_kind(request, scope_key: str, kind: Kind) -> bool:
-    """Whether the caller reads every post of ``kind`` in the scope, not
-    only their own (``read: author`` kinds): the processing side — who
-    moves, assigns or may be assigned — publishers and moderators."""
-    if kind.read != "author":
-        return True
+def is_processing_side(request, scope_key: str, kind: Kind) -> bool:
+    """Who handles posts of ``kind`` in the scope: moves, assigns, may be
+    assigned, moderates or publishes. Reads every post of the kind whatever
+    its reach."""
     lc = kind.lifecycle
     return (may_transition(request, scope_key, kind) or may_assign(request, scope_key, kind)
             or bool(lc and holds(request, scope_key, lc.assignee_capability))
             or may_moderate(request, scope_key, kind) or is_publisher(request, scope_key, kind))
+
+
+def sees_all_of_kind(request, scope_key: str, kind: Kind) -> bool:
+    """Whether the caller reads every post of ``kind`` in the scope, not
+    only their own and the ones the read rule opens to them: everybody for a
+    ``read: scope`` kind, the processing side for ``author`` and ``post``."""
+    if kind.read not in (READ_AUTHOR, READ_POST):
+        return True
+    return is_processing_side(request, scope_key, kind)
+
+
+def effective_reach(post, kind: Kind) -> str:
+    """``scope`` or ``author`` for this post: the kind's policy, or for a
+    ``read: "post"`` kind the post's own; an unstamped or unknown value is
+    ``author``."""
+    if kind.read == READ_POST:
+        return post.reach if post.reach in REACHES else REACH_AUTHOR
+    return REACH_AUTHOR if kind.read == READ_AUTHOR else REACH_SCOPE
+
+
+def may_change_reach(request, post, kind: Kind) -> bool:
+    """Exactly what :func:`~stapel_posts.services.posts.set_reach` admits from
+    the caller on ``post`` now (``PostResponse.reach_editable``)."""
+    if kind.read != READ_POST or post.status == ContentStatus.DELETED or not may_act(request):
+        return False
+    viewer = viewer_id(request)
+    for actor in kind.reach_change:
+        if actor == ACTOR_AUTHOR:
+            if viewer == str(post.author_id):
+                return True
+        elif holds(request, post.scope_key, actor[len(ACTOR_CAPABILITY_PREFIX):]):
+            return True
+    return False
 
 
 def bypasses_audience(request, scope_key: str, kind: Kind) -> bool:
@@ -160,7 +193,8 @@ def can_see(request, post, kind: Kind) -> bool:
         return False
     if post.status in STAGED_STATUSES and not (is_author or is_publisher(request, post.scope_key, kind)):
         return False
-    if not is_author and not sees_all_of_kind(request, post.scope_key, kind):
+    if (not is_author and effective_reach(post, kind) == REACH_AUTHOR
+            and not is_processing_side(request, post.scope_key, kind)):
         return False
     if (post.status == ContentStatus.PUBLISHED and post.audience and not is_author
             and not bypasses_audience(request, post.scope_key, kind)):
@@ -203,7 +237,7 @@ def readers_among(post, user_ids) -> list[str]:
     """The ids in ``user_ids`` who may read ``post`` NOW, in the given order.
 
     The same rule as a read of ``posts/<id>/``: scope membership
-    (``ScopeProvider.can_read``), the kind's read policy and capabilities,
+    (``ScopeProvider.can_read``), the post's reach and capabilities,
     the publication status and the audience. Unknown, inactive or malformed
     ids are dropped; a deleted post or an unregistered kind has no readers.
     For event subscribers that turn a posts fact into a notice later than
@@ -233,8 +267,9 @@ def not_found() -> PostsError:
 
 
 __all__ = [
-    "STAGED_STATUSES", "active_users", "bypasses_audience", "can_read_scope", "can_see", "forbidden", "holds",
-    "is_publisher", "may_act", "may_assign", "may_follow", "may_moderate", "may_publish_own",
+    "REACH_AUTHOR", "REACH_SCOPE", "STAGED_STATUSES", "active_users", "bypasses_audience", "can_read_scope",
+    "can_see", "effective_reach", "forbidden", "holds", "is_processing_side", "is_publisher", "may_act",
+    "may_assign", "may_change_reach", "may_follow", "may_moderate", "may_publish_own",
     "may_transition", "may_write", "not_found", "readers_among", "request_for", "require_writer",
     "sees_all_of_kind", "viewer_id",
 ]

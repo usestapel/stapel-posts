@@ -11,7 +11,8 @@
   empty), optional `cover` (one of the images), `category` (the kind's
   vocabulary), `audience` (opaque host keys, indexed in `PostAudience`;
   empty = whole scope), `expires_at`, `important`, `scope_seq` (per scope and
-  kind, from `PostCounter`), `assignee_id`, `client_key`.
+  kind, from `PostCounter`), `assignee_id`, `client_key`, `reach` (who reads
+  it, for a `read: "post"` kind; see "Per-post reach").
 - **Media claims** (since 0.3.0): `images` is a `CdnRefListField`, `cover` a
   `CdnRefField` (stapel-core). The post claims its refs by construction under
   the frozen key `posts/post/<id>` (`Post.cdn_claim`): every `save()`, delete
@@ -32,11 +33,12 @@
   every move writes an append-only `PostStateChange` (`axis="state"`) and
   emits `posts.post.state_changed`. Per-transition actor (`capability:<name>`
   or `author`) and note policy. `overdue` is derived (`due_at` past, state
-  neither terminal nor `stops_due`), never a state. Assignment with an
-  append-only `PostAssignment` history.
+  neither finished nor `stops_due`), never a state. Assignment with an
+  append-only `PostAssignment` history; `assign_moves` moves a post when it
+  is assigned.
 - Reads and writes under `/posts/api/v1/`: `posts/` (list, create),
   `posts/kinds/`, `posts/audience/`, `posts/<id>/` (read, edit, delete),
-  `posts/<id>/transition/`, `posts/<id>/publication/`,
+  `posts/<id>/transition/`, `posts/<id>/publication/`, `posts/<id>/reach/`,
   `posts/<id>/assign/`, `posts/<id>/assignees/`, `posts/<id>/assignments/`,
   `posts/<id>/history/`,
   `posts/<id>/discussion/`.
@@ -72,7 +74,9 @@
 | `moderate_capability` | `""` or a capability | Edits and deletes others' posts; sees blocked ones. `""`: nobody. |
 | `title` | `required` / `optional` / `none` | Title rule (400 on violation). |
 | `lifecycle` | `""` or a `LIFECYCLES` name | A post starts in `initial`, `due_at` from `due_hours`. |
-| `read` | `scope` / `author` | `author`: the author plus holders of a transition, assign, assignee, publish or moderate capability of the kind. |
+| `read` | `scope` / `author` / `post` | `author`: the author plus the processing side (holders of a transition, assign, assignee, publish or moderate capability of the kind). `post`: each post's own `reach` (see "Per-post reach"). |
+| `reach_default` | `scope` / `author` (default `author`) | `read: "post"` only: the reach of a post whose create sends none. |
+| `reach_change` | `never` (default) / `author` / `capability:<name>` / a list of the last two | `read: "post"` only: who changes a post's reach after creation (`POST posts/<id>/reach/`). |
 | `author_edits` | `always` / `initial` / `never` | `initial`: only while in the lifecycle's initial state. In a `premoderation` kind an author without the publish right never edits a live post. |
 | `discussion` | bool | Whether `posts/<id>/discussion/` opens a room. |
 | `notify_state_change` | notification type or `""` | Sent to the author when someone else moves the post (state or status). |
@@ -105,23 +109,33 @@ re-validates the audience. A move to the current status is a no-op.
 `transitions: {from: [rule, ...]}`; a rule is `"to"` (actor
 `capability:<transition_capability>`), `["to", "author"]`, or
 `{"to", "actor", "note": "optional"|"required"}`. A state may be `terminal`
-or `stops_due` (waiting on the author: never overdue, ranked "paused").
+(no outgoing rules), `finished` (the work is over but it may be left again,
+a reopen: never overdue, ranked "closed", `finished=true` in lists) or
+`stops_due` (waiting on the author: never overdue, ranked "paused"). A
+terminal state is finished too; `State.finished` says either.
+`assign_moves: {"<from>": "<to>"}`: assigning someone (not unassigning) to a
+post in `<from>` also moves it to `<to>` in the assignment's transaction and
+lock — one `PostStateChange` by the assigner, no note, `posts.post.state_changed`
+with `via: "assign"` and the assignment id, the `notify_state_change` notice
+as for a transition; the assign capability is the whole mandate (no
+transition rule is asked). E002 checks both states exist.
 `transition` takes an optional `from_state`: a mismatch is 409
 `posts_state_conflict`; asking for the current state is a no-op.
 
 ### Lists
 
 Default = the reader's feed: `status=published`, not expired. Filters
-`kind`, `status`, `state`, `state__in`, `terminal`, `category`, `mine`,
+`kind`, `status`, `state`, `state__in`, `terminal`, `finished`, `category`, `mine`,
 `overdue`, `assignee` (`me` | `none` | id), `expired` (`false` | `true` |
 `any`), `q` (title/text, a number matches `scope_seq`). `ordering`:
 `newest` (id anchors) | `published` | `updated` | `important` |
 `attention` — 0 overdue, 1 waiting for pickup (initial state or nobody
-assigned), 2 other open, 3 paused (`stops_due`), 4 terminal; open rows by
+assigned), 2 other open, 3 paused (`stops_due`), 4 finished; open rows by
 `due_at` ascending, terminal ones by `state_changed_at` descending.
 Non-`newest` orderings page by position (the anchor is a row count).
-Visibility per status: published by the read policy and the audience
-(author, publishers and moderators bypass the audience); draft / pending /
+Visibility per status: published by the read policy (the post's reach for a
+`read: "post"` kind) and the audience (author, publishers and moderators
+bypass the audience); draft / pending /
 unpublished by the author and publishers; blocked by the author and
 moderators.
 
@@ -182,10 +196,59 @@ fields (`additionalProperties: false`), so the chat sends `scope_key` /
 >= 0.2.3 is deployed (older posts reject the fields at the bus). Planned
 for 0.3.0, after the chat sends them: absent fields narrow too.
 
+### Per-post reach (`read: "post"`)
+
+A kind with `read: "post"` lets each post be read either by the whole scope
+(`reach: "scope"`, narrowed by the audience as for any post) or by its author
+and the processing side only (`reach: "author"`). The author chooses on
+create (`reach` in the body; absent → the kind's `reach_default`), and
+whoever the kind's `reach_change` names changes it later with
+`POST posts/<id>/reach/ {"reach": ...}` (`services.posts.set_reach`): one
+`PostStateChange` on the `reach` axis (read by every reader of the post,
+like lifecycle moves) and one `posts.post.reach_changed` per real change;
+the current value is a no-op. Errors: 400 `posts_reach_invalid` (not
+`scope`/`author`), 400 `posts_reach_not_allowed` (the kind is not
+`read: "post"`), 403 (no `reach_change` rule admits the caller), 404 (not
+visible, deleted). The processing side is who moves, assigns, may be
+assigned, moderates or publishes posts of the kind
+(`access.is_processing_side`); it reads every reach.
+
+**Fail-closed.** `access.effective_reach(post, kind)` is the one rule: the
+kind's policy, or for a `read: "post"` kind the stored value; anything but
+`scope` or `author` — an unstamped `""` included — reads as `author`. The
+column is not read for `scope` / `author` kinds (a stamped value opens or
+closes nothing there). A kind switched to `read: "post"` leaves its existing
+rows private until the host stamps `reach` on them (a data migration of the
+host's own: `Post.objects.filter(kind=..., reach="").update(reach="scope")`
+writes no history and emits nothing).
+
+On the wire: `PostResponse.reach` (always the effective `scope` | `author`)
+and `reach_editable` (THIS caller may change it now, what `set_reach`
+admits); `KindResponse.read`, `reach_default` and `author_changes_reach`;
+`posts.post.created` carries the effective `reach`.
+
+| Path | Guarded by |
+|---|---|
+| `GET posts/<id>/`, the answer of every write view, `history/`, `assignments/`, `assignees/`, `discussion/` | `services.posts.get_visible` → `access.can_see` |
+| `PATCH` / `DELETE posts/<id>/`, `transition/`, `publication/`, `assign/`, `reach/` | `services.posts._locked` → `access.can_see` |
+| `GET posts/` (every filter, ordering, `q` search, count) | `services.posts.listing` → `_visible_q` (the SQL twin of `can_see`; a test holds them equal row for row) |
+| `posts.subject_cards` with `viewer_id` | `functions._card_visible` → `access.can_see` |
+| `access.readers_among` (hosts' delayed notices) | `access.can_see` |
+| `notify_important` on first publication | `events.announce_important`: reach `author` announces to nobody |
+| `notify_state_change`, `notify_assigned` | sent to the author / the new assignee only, both readers |
+
+`tests/test_reach.py::test_every_route_hides_a_private_post` walks every
+mounted route and method with a private post's id as a plain scope member
+and fails on a route with a parameter it cannot fill. Not covered by the
+rule: `posts.subject_cards` WITHOUT `viewer_id` (0.2.2 answer, any published
+post — send the viewer), `posts.moderation_content` (moderators), and media
+URLs a client already holds (the CDN's).
+
 ### Who may read a post now (`services/access.py`)
 
 `readers_among(post, user_ids) -> [user_id]` keeps, in order, the ids that
-may read `post` at call time by the same rule as `GET posts/<id>/` — for
+may read `post` at call time by the same rule as `GET posts/<id>/` (reach
+included) — for
 event subscribers that turn `posts.*` facts into notices later than the
 fact (filter at send time, not at enqueue time). Unknown, inactive or
 malformed ids are dropped; a deleted post has no readers; "could not find
@@ -213,8 +276,9 @@ deciding, not this queue.
 `["STAPEL_POSTS_STATE_CHANGE_PRESENTER"]`, `["STAPEL_POSTS_ASSIGNMENT_PRESENTER"]`,
 `["STAPEL_POSTS_KIND_PRESENTER"]`. A page is presented with one cards
 call and one media call. A post carries `editable`, `deletable`,
-`discussable`, `assignable`, `transitions` (the states THIS viewer may move
-it to, each `{name, label, terminal, stops_due, note: optional|required}`)
+`discussable`, `assignable`, `reach_editable`, `transitions` (the states THIS
+viewer may move it to, each `{name, label, terminal, stops_due, finished,
+note: optional|required}`)
 and `statuses` (the publication statuses they may move it to; a publication
 note is always optional), plus `attention` (`overdue | waiting | open |
 paused | closed`, the `ordering=attention` rank by name; null without a
@@ -227,23 +291,25 @@ across actors and statuses. Create answers `PostCreateResponse` = the post +
 used for the kind in another scope answers 409 `posts_client_key_reused`
 with no data — the key is unique per author and kind across scopes until
 0.3.0 makes it per scope). States everywhere
-carry `stops_due`. `status_reason` (`declined | returned | taken_down |
+carry `stops_due` and `finished`. `status_reason` (`declined | returned | taken_down |
 withdrawn | blocked`) and `status_note` explain the current publication
 status from its latest move, to the author and publishers only; `extra` is
 the kind's `extra_reader` answer.
 History rows on the `status` axis (publication moves and their notes) reach
-only the author, the kind's publishers and moderators.
+only the author, the kind's publishers and moderators; `state` and `reach`
+rows reach every reader of the post.
 
 ## Comm surface
 
 | Kind | Name | Payload | Schema |
 |---|---|---|---|
-| Action (emits) | `posts.post.created` | `{post_id, scope_key, kind, author_id, state, status, category, scope_seq}` | `schemas/emits/` |
+| Action (emits) | `posts.post.created` | `{post_id, scope_key, kind, author_id, state, status, category, scope_seq, reach}` | `schemas/emits/` |
 | Action (emits) | `posts.post.deleted` | `{post_id, scope_key, kind, author_id, actor_id}` | `schemas/emits/` |
-| Action (emits) | `posts.post.state_changed` | `{post_id, scope_key, kind, author_id, from_state, to_state, actor_id, change_id, assignee_id}` | `schemas/emits/` |
+| Action (emits) | `posts.post.state_changed` | `{post_id, scope_key, kind, author_id, from_state, to_state, actor_id, change_id, assignee_id, via: transition\|assign, assignment_id\|null}` | `schemas/emits/` |
+| Action (emits) | `posts.post.reach_changed` | `{post_id, scope_key, kind, author_id, assignee_id, from_reach, to_reach, actor_id, change_id}` | `schemas/emits/` |
 | Action (emits) | `posts.post.status_changed` | `{post_id, scope_key, kind, author_id, from_status, to_status, actor_id, change_id}` | `schemas/emits/` |
 | Action (emits) | `posts.post.published` | `{post_id, scope_key, kind, author_id, actor_id, category, important, audience, published_at, first}` | `schemas/emits/` |
-| Action (emits) | `posts.post.assigned` | `{post_id, scope_key, kind, author_id, assignee_id, previous_assignee_id, actor_id, assignment_id}` | `schemas/emits/` |
+| Action (emits) | `posts.post.assigned` | `{post_id, scope_key, kind, author_id, assignee_id, previous_assignee_id, actor_id, assignment_id, state_change_id\|null}` | `schemas/emits/` |
 | Action (consumes) | `user.merged` | posts and history moves follow the account | `schemas/consumes/` |
 | Action (consumes) | `moderation.completed` | target type `posts_post` | `schemas/consumes/` |
 | Action (consumes) | `user.deleted`, `gdpr.erasure.requested` | via `register_gdpr_owner("posts", ["account"], …)` | core |
@@ -304,8 +370,12 @@ translations: `STAPEL_REGEN_ERROR_I18N=1 pytest tests/test_error_i18n.py::test_r
 - **Never call the audience resolver per row**; filter through
   `PostAudience` with the one per-request answer.
 - **Never store a conversation id on a post** — ask the room Function again.
-- **Never set `state` directly**; go through `transition`, which writes the
-  history row and the event in one transaction.
+- **Never set `state` directly**; go through `transition` (or an
+  `assign_moves` assignment), which writes the history row and the event in
+  one transaction.
+- **Never set `reach` on a live row directly** except to stamp unstamped
+  rows once; go through `set_reach`. Never copy the read rule: ask
+  `can_see` / `readers_among` / `listing`.
 - **Never edit or delete a `PostStateChange` or `PostAssignment`**; erasure
   blanks the person's id only.
 - **Never put a body on the bus**; events carry identity and state only.

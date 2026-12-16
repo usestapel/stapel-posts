@@ -27,9 +27,15 @@ BUILTIN_KINDS = {
         # Name of a LIFECYCLES entry, or "" for none.
         "lifecycle": "",
         # "scope": every scope member reads; "author": the author and the
-        # holders of the lifecycle's transition capability (or of
-        # moderate_capability) only.
+        # processing side (holders of a transition, assign, assignee,
+        # publish or moderate capability of the kind) only; "post": each
+        # post's own reach ("scope" | "author"), chosen by its author.
         "read": "scope",
+        # read "post" only: the reach a post gets when create sends none.
+        "reach_default": "author",
+        # read "post" only: who changes a post's reach after creation:
+        # "never" | "author" | "capability:<name>" | a list of the last two.
+        "reach_change": "never",
         # "always": the author edits while published; "initial": only while
         # the post sits in its lifecycle's initial state; "never".
         "author_edits": "always",

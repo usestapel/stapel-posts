@@ -23,13 +23,16 @@ class AuthorCardDTO:
 @dataclass
 class StateDTO:
     """A lifecycle state: machine name, its i18n label key, whether it is
-    terminal and whether it stops the due clock (``stops_due``: waiting on
-    someone the due time does not measure; a terminal state stops it too)."""
+    terminal, whether the work is over (``finished``: a terminal state or
+    one that may still be left, a reopen) and whether it stops the due clock
+    (``stops_due``: waiting on someone the due time does not measure; a
+    finished state stops it too)."""
 
     name: str
     label: str
     terminal: bool
     stops_due: bool = False
+    finished: bool = False
 
 
 @dataclass
@@ -60,7 +63,9 @@ class PostDTO:
     main image, or null. ``replayed`` is only rendered by create.
     ``status_reason``/``status_note`` explain the current publication
     status to its author and publishers only (null/"" for everyone else);
-    ``extra`` is the kind's ``extra_reader`` answer, or null.
+    ``extra`` is the kind's ``extra_reader`` answer, or null. ``reach`` is
+    who reads it (``scope`` | ``author``, the effective value) and
+    ``reach_editable`` whether THIS viewer may change it now.
     """
 
     id: int
@@ -100,6 +105,8 @@ class PostDTO:
     status_reason: Optional[str] = None
     status_note: str = ""
     extra: Optional[dict] = None
+    reach: str = "scope"
+    reach_editable: bool = False
 
 
 @dataclass
@@ -164,3 +171,6 @@ class KindDTO:
     can_publish: bool
     can_assign: bool
     extra: str = "none"
+    read: str = "scope"
+    reach_default: str = "scope"
+    author_changes_reach: bool = False

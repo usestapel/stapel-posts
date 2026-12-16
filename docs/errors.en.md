@@ -1,6 +1,6 @@
 # Errors — English
 
-`77` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
+`79` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
 
 | Code | Status | Params | Remediation | Text |
 |---|---|---|---|---|
@@ -35,6 +35,8 @@
 | `error.400.posts_image_ref_invalid` | 400 | — | `fix_input` | This image is not a valid upload reference |
 | `error.400.posts_no_lifecycle` | 400 | — | `fix_input` | This kind of post has no status to change |
 | `error.400.posts_note_required` | 400 | — | `fix_input` | Give a reason for this change |
+| `error.400.posts_reach_invalid` | 400 | — | `fix_input` | Choose who reads the post: the whole space or only its handlers |
+| `error.400.posts_reach_not_allowed` | 400 | — | `fix_input` | Who reads this kind of post is not chosen per post |
 | `error.400.posts_status_not_allowed` | 400 | `status` | `fix_input` | A post of this kind cannot be saved as {status} |
 | `error.400.posts_title_not_allowed` | 400 | — | `fix_input` | This kind of post has no title |
 | `error.400.posts_title_required` | 400 | — | `fix_input` | This kind of post needs a title |

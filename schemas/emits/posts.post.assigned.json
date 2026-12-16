@@ -11,7 +11,8 @@
     "assignee_id",
     "previous_assignee_id",
     "actor_id",
-    "assignment_id"
+    "assignment_id",
+    "state_change_id"
   ],
   "properties": {
     "post_id": {
@@ -37,6 +38,13 @@
     },
     "assignment_id": {
       "type": "string"
+    },
+    "state_change_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The state history row this assignment made (lifecycle assign_moves); null when the state did not move."
     }
   },
   "additionalProperties": false
