@@ -24,7 +24,7 @@ pip install stapel-posts
 
 | Fact | Value |
 |---|---|
-| Version | `0.2.3` |
+| Version | `0.3.0` |
 | Python | `>=3.11` (3.11, 3.12, 3.13, 3.14) |
 | HTTP operations | 14 |
 | Config axes | 1 |
