@@ -4,10 +4,13 @@
   ``{cards: {key: card}}``: what a chat header shows for a room about a post
   (the ``card_function`` of the host's ``post`` subject type in
   stapel-chat). Every key asked is answered; a deleted, unpublished or
-  unknown post is ``gone``. The optional fields narrow the answer only when
-  sent: ``scope_key`` makes a post of another scope ``gone``, ``viewer_id``
-  one that user may not read (the read rule of ``posts/<id>/``). A read
-  check that cannot find out fails the call.
+  unknown post is ``gone``. ``scope_key`` makes a post of another scope
+  ``gone``; ``viewer_id`` one that user may not read (the read rule of
+  ``posts/<id>/``). Without ``viewer_id`` there is no reader to ask, so a
+  post only its author and the processing side read (effective reach
+  ``author``: a ``read: "author"`` kind, or a private post of a
+  ``read: "post"`` kind) is ``gone``. A read check that cannot find out
+  fails the call.
 - ``posts.moderation_content`` — what a moderator reads about a post
   (``{post_id}`` or a bare ``target_key``). Raises ``LookupError`` for an
   absent post, the contract of the ``*.moderation_content`` family.
@@ -30,26 +33,28 @@ _NOBODY = object()
 
 
 def _card_visible(post, scope_key, viewer_request) -> bool:
-    """Whether a card for ``post`` may be shown. ``scope_key`` / the
-    viewer's request are ``None`` when the call did not send them: then
-    that rule is not applied (the 0.2.2 answer). A read check that could
-    not find out raises: the call fails, it does not guess."""
+    """Whether a card for ``post`` may be shown. ``scope_key`` is ``None``
+    when the call did not send it: then any scope. Without a viewer
+    (``None``) only a post the whole scope may read is shown — fail-closed,
+    so a caller that forgets ``viewer_id`` cannot reveal a private post. A
+    read check that could not find out raises: the call fails, it does not
+    guess."""
     from .kinds import UnknownKind, get_kind
     from .models import ContentStatus
-    from .services.access import can_see
+    from .services.access import REACH_SCOPE, can_see, effective_reach
 
     if post is None or post.status != ContentStatus.PUBLISHED:
         return False
     if scope_key is not None and post.scope_key != scope_key:
         return False
-    if viewer_request is None:
-        return True
     if viewer_request is _NOBODY:
         return False
     try:
         kind = get_kind(post.kind)
     except UnknownKind:
         return False
+    if viewer_request is None:
+        return effective_reach(post, kind) == REACH_SCOPE
     return can_see(viewer_request, post, kind)
 
 

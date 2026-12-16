@@ -8,7 +8,7 @@ Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
 Per-post reach, finished states, assign moves. Compatible: a host that sets
 none of the new keys gets the 0.3.0 answers plus additive fields, except
-the important-post fix below.
+the important-post fix and the fail-closed `posts.subject_cards` below.
 
 - **Per-post reach.** A kind may say `read: "post"`: each post is read by
   the whole scope (`reach: "scope"`) or by its author and the processing
@@ -37,6 +37,23 @@ the important-post fix below.
   `announce_important` sent `notify_important` to the whole audience even
   for a `read: "author"` kind, whose recipients could not open the post;
   a post whose effective reach is `author` now announces to nobody.
+- **Behaviour change: `posts.subject_cards` without `viewer_id` fails
+  closed.** With no reader to ask, a post whose effective reach is `author`
+  (every post of a `read: "author"` kind, a private or unstamped post of a
+  `read: "post"` kind) is answered `gone`; before, any published post got
+  its card, so a caller that left out `viewer_id` revealed private posts.
+  Posts the whole scope may read are unchanged; addressed posts are still
+  answered without a viewer. A chat that asks only `{keys}` (a subject type
+  without `card_scoped` in stapel-chat) now shows such posts as gone to
+  everyone, their author included: set `card_scoped: True` (stapel-chat
+  >= 0.15.2) on subject types served by `posts.subject_cards`.
+- **Test stack.** The test extra is `stapel-cdn[images]>=0.34.0` and CI
+  installs `libvips-dev`: cdn 0.34 re-encodes every upload with libvips in a
+  child process, and without it every harness upload was refused
+  (`image decoder failed (exit 1)`, the child's `import pyvips`). New
+  `test_the_image_stack_is_installed` names that cause before the claim
+  proofs run. The route walk also calls every `posts.*` Function and checks
+  bus facts and GDPR exports for the private post's text.
 - **Finished states.** A lifecycle state may carry `finished: true`: the work
   is over but the state may be left again (a reopen), unlike `terminal`,
   which keeps its meaning and its E002 rule. `Lifecycle.is_finished` (true

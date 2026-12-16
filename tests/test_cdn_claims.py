@@ -46,6 +46,39 @@ def test_the_claim_key_is_frozen():
     assert claim_refs(post) == frozenset()
 
 
+def _png(width: int, height: int) -> bytes:
+    """A real, decodable RGB PNG generated here (no fixture file)."""
+    import struct
+    import zlib
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    rows = b"".join(b"\x00" + bytes(v for x in range(width) for v in (x * 7 % 256, y * 11 % 256, 128))
+                    for y in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def test_the_image_stack_is_installed():
+    """stapel-cdn >= 0.34 re-encodes every upload with libvips in a child
+    process; without pyvips + libvips each upload answers 400
+    image_not_sanitizable and the claim proofs below fail for a reason that
+    has nothing to do with claims. Say so by name first."""
+    from stapel_cdn.geostrip import LocationStripRefused, sanitize_image
+
+    try:
+        import pyvips  # noqa: F401
+    except (ImportError, OSError) as exc:
+        pytest.fail(f"pyvips/libvips not loadable ({exc}): install stapel-cdn[images] and the libvips "
+                    "system package (CI: apt libvips-dev; macOS: brew install vips)")
+    try:
+        clean = sanitize_image(_png(9, 5))
+    except LocationStripRefused as exc:
+        pytest.fail(f"the CDN sanitiser child refused a valid PNG: {exc.reason}")
+    assert (clean.extension, clean.width, clean.height) == (".png", 9, 5)
+
+
 def test_news_post_media_survives_sweep(kinds, chairman, client_for):  # noqa: F811
     from stapel_cdn.testing import sweep_survival
 

@@ -173,6 +173,18 @@ class TestRead:
         assert readers_among(post, everyone) == everyone[:3]
         assert card(town.stranger)["title"] == CANARY
 
+    def test_subject_cards_without_a_viewer_fail_closed(self, town):
+        private, unstamped, public = (_post(town, reach=r, title=CANARY) for r in ("author", "", "scope"))
+        ticket, memo = _post(town, "ticket", title=CANARY), _post(town, "memo", title=CANARY)
+        rows = (private, unstamped, public, ticket, memo)
+        for extra in ({}, {"scope_key": "ws-1"}):
+            cards = subject_cards({"keys": [str(p.pk) for p in rows], **extra})["cards"]
+            assert [cards[str(p.pk)]["gone"] for p in rows] == [True, True, False, True, False], extra
+        # The inversion: the same row opened to the scope gets its card.
+        private.reach = "scope"
+        private.save(update_fields=["reach"])
+        assert subject_cards({"keys": [str(private.pk)]})["cards"][str(private.pk)]["title"] == CANARY
+
     def test_processing_side_reads_every_reach(self, town):
         from stapel_posts.kinds import get_kind
 
@@ -207,8 +219,44 @@ _QUERIES = {
 }
 
 
-def test_every_route_hides_a_private_post(town, client_for):
-    post = _post(town, reach="author", title=CANARY, body=f"{CANARY} body")
+#: Every ``posts.*`` comm Function, as a plain scope member's side would ask
+#: it. A Function registered here and not in this table fails the walk.
+def _function_asks(post, member):
+    return {
+        "posts.subject_cards": [{"keys": [str(post.pk)]},
+                                {"keys": [str(post.pk)], "scope_key": "ws-1"},
+                                {"keys": [str(post.pk)], "scope_key": "ws-1", "viewer_id": str(member.pk)}],
+    }
+
+
+#: Functions that answer content by design, with why it is not a reader's door.
+_CONTENT_BY_DESIGN = {
+    # Called by the moderation module for its own reviewers: the post IS the
+    # subject under review; no end user's request reaches it.
+    "posts.moderation_content",
+}
+
+
+def _walk_functions(post, member) -> list[str]:
+    from stapel_core.comm import call
+    from stapel_core.comm.registry import function_registry
+
+    names = [n for n in function_registry.names() if n.startswith("posts.")]
+    asks = _function_asks(post, member)
+    unclassified = sorted(set(names) - set(asks) - _CONTENT_BY_DESIGN)
+    assert unclassified == [], f"classify these Functions in the walk: {unclassified}"
+    assert set(asks) <= set(names)
+    for name, payloads in asks.items():
+        for payload in payloads:
+            assert CANARY not in str(call(name, payload)), (name, payload)
+    return names
+
+
+def test_every_route_hides_a_private_post(town, client_for, captured_events):
+    created = client_for(town.author).post(
+        f"{V1}/posts/", {"kind": "request", "title": CANARY, "body": f"{CANARY} body", "reach": "author"},
+        format="json")
+    post = Post.objects.get(pk=created.json()["id"])
     before = Post.objects.values().get(pk=post.pk)
     member = client_for(town.stranger)
     walked = []
@@ -228,12 +276,23 @@ def test_every_route_hides_a_private_post(town, client_for):
             assert CANARY not in r.content.decode(), (method, route)
     assert len(walked) >= 15 and any(route == "posts/<int:post_id>/reach/" for _, route, _ in walked)
     assert Post.objects.values().get(pk=post.pk) == before
+    functions = _walk_functions(post, town.stranger)
+    assert "posts.subject_cards" in functions
+    # Facts on the bus carry identity, never content; the member's own
+    # GDPR export carries only their posts.
+    assert captured_events and all(CANARY not in str(e.payload) for e in captured_events)
+    from stapel_posts.gdpr import PostsGDPRProvider
+
+    assert CANARY not in str(PostsGDPRProvider().export(town.stranger.pk))
     # Inversion: the canary is there to be found by whoever may read it.
     author = client_for(town.author)
     assert CANARY in author.get(f"{V1}/posts/{post.pk}/").content.decode()
     assert author.post(f"{V1}/posts/{post.pk}/reach/", {"reach": "scope"}, format="json").status_code == 200
     assert CANARY in member.get(f"{V1}/posts/{post.pk}/").content.decode()
     assert CANARY in member.get(f"{V1}/posts/?q={CANARY}").content.decode()
+    from stapel_core.comm import call
+
+    assert call("posts.subject_cards", {"keys": [str(post.pk)]})["cards"][str(post.pk)]["title"] == CANARY
 
 
 class TestWrites:

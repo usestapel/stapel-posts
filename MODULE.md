@@ -183,18 +183,22 @@ fields optional, additive since 0.2.3). Each narrows the answer only when
 SENT: with `scope_key` a post of another scope is `gone` (a multi-scope
 caller calls once per scope); with `viewer_id` a post that user may not
 read (`can_see`: scope membership, read policy, status, audience; an
-unknown or inactive account reads nothing) is `gone`. Absent fields answer
-as 0.2.2 did: every published post, any scope, any kind — so a card caller
-that sends only `{keys}` still leaks across scopes and read policies; send
-both fields. The viewer check uses one `request_for(user)` per call (the
+unknown or inactive account reads nothing) is `gone`. Without `viewer_id`
+there is no reader to ask, so the answer fails closed: a post whose
+effective reach is `author` (a `read: "author"` kind, or a private or
+unstamped post of a `read: "post"` kind) is `gone`; posts the whole scope
+may read keep their cards. Without `scope_key` any scope is answered, and
+without `viewer_id` an addressed post (audience) is still answered — send
+both fields. In stapel-chat (>= 0.15.2) that is `card_scoped: True` on the
+subject type; a type without it gets author-only posts as `gone` cards,
+also for their author and the processing side. The viewer check uses one `request_for(user)` per call (the
 provider is asked once per scope and capability); a check that cannot
 find out (`MandateUnavailable`, audience resolver 503) raises, failing the
 whole call (chat shows it as a failed card, never as `gone`).
 Caller side: card providers of other subject types may refuse unknown
 fields (`additionalProperties: false`), so the chat sends `scope_key` /
 `viewer_id` only for subject types that opt in, and only once posts
->= 0.2.3 is deployed (older posts reject the fields at the bus). Planned
-for 0.3.0, after the chat sends them: absent fields narrow too.
+>= 0.2.3 is deployed (older posts reject the fields at the bus).
 
 ### Per-post reach (`read: "post"`)
 
@@ -232,16 +236,18 @@ admits); `KindResponse.read`, `reach_default` and `author_changes_reach`;
 | `GET posts/<id>/`, the answer of every write view, `history/`, `assignments/`, `assignees/`, `discussion/` | `services.posts.get_visible` → `access.can_see` |
 | `PATCH` / `DELETE posts/<id>/`, `transition/`, `publication/`, `assign/`, `reach/` | `services.posts._locked` → `access.can_see` |
 | `GET posts/` (every filter, ordering, `q` search, count) | `services.posts.listing` → `_visible_q` (the SQL twin of `can_see`; a test holds them equal row for row) |
-| `posts.subject_cards` with `viewer_id` | `functions._card_visible` → `access.can_see` |
+| `posts.subject_cards` | `functions._card_visible` → `access.can_see` with `viewer_id`; without it `access.effective_reach` must be `scope` (fail-closed) |
 | `access.readers_among` (hosts' delayed notices) | `access.can_see` |
 | `notify_important` on first publication | `events.announce_important`: reach `author` announces to nobody |
 | `notify_state_change`, `notify_assigned` | sent to the author / the new assignee only, both readers |
 
 `tests/test_reach.py::test_every_route_hides_a_private_post` walks every
 mounted route and method with a private post's id as a plain scope member
-and fails on a route with a parameter it cannot fill. Not covered by the
-rule: `posts.subject_cards` WITHOUT `viewer_id` (0.2.2 answer, any published
-post — send the viewer), `posts.moderation_content` (moderators), and media
+and fails on a route with a parameter it cannot fill; it also calls every
+registered `posts.*` comm Function (an unclassified one fails the walk),
+checks that no bus fact and no other user's GDPR export carries the post's
+text. Content by design: `posts.moderation_content` (the moderation
+module's reviewers; no end user's request reaches it). Not covered: media
 URLs a client already holds (the CDN's).
 
 ### Who may read a post now (`services/access.py`)
@@ -346,7 +352,10 @@ contract; a test pins it.
 `tests/test_cdn_claims.py` runs the real CDN sweep a TTL plus an hour ahead
 (`stapel_cdn.testing.sweep_survival`) over news and appeal posts written
 through HTTP: survives, replaced photo released, deleted post reaped. The
-suite installs `stapel_cdn` (test extra) and `pyproject.toml` sets
+suite installs `stapel_cdn[images]` (test extra; the libvips system library
+too — CI installs `libvips-dev`, since cdn >= 0.34 re-encodes every upload in
+a libvips child process; `test_the_image_stack_is_installed` names a missing
+stack first) and `pyproject.toml` sets
 `cdn_claim_proof = "require"`: a whole run with an unproven claim model is
 red. The contract emission stays {posts + core}.
 
