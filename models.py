@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from django.db import models
 from stapel_core.access import access
+from stapel_core.django.cdn import CdnClaim, CdnRefField, CdnRefListField
 
 USER_ID_MAX_LENGTH = 64
 SCOPE_KEY_MAX_LENGTH = 255
@@ -63,11 +64,11 @@ class Post(models.Model):
         max_length=BODY_COLUMN_MAX_LENGTH, blank=True, default="",
         help_text="Plain text; line breaks kept, no markup.",
     )
-    images = models.JSONField(
-        default=list, blank=True,
+    images = CdnRefListField(
+        blank=True,
         help_text="Ordered opaque CDN refs (<kind>/<hash>); may be empty.",
     )
-    cover = models.CharField(
+    cover = CdnRefField(
         max_length=IMAGE_REF_MAX_LENGTH, blank=True, default="",
         help_text="The main image: one of images, or '' for none chosen.",
     )
@@ -123,6 +124,16 @@ class Post(models.Model):
         null=True, blank=True, help_text="Last edit of the content; null when never edited.",
     )
     updated_at = models.DateTimeField(auto_now=True, help_text="Last write of any kind.")
+
+    # The claim key `posts/post/<id>` is frozen: hosts that patched the defect
+    # with their own signal already hold claims under it (tests pin it).
+    # blocked / draft / unpublished posts keep their media; only a delete releases.
+    cdn_claim = CdnClaim(
+        service="posts", entity_type="post",
+        live=lambda post: post.status != ContentStatus.DELETED,
+        watch=("status",),
+        proof="tests/test_cdn_claims.py::test_news_post_media_survives_sweep",
+    )
 
     class Meta:
         app_label = "posts"

@@ -12,6 +12,15 @@
   vocabulary), `audience` (opaque host keys, indexed in `PostAudience`;
   empty = whole scope), `expires_at`, `important`, `scope_seq` (per scope and
   kind, from `PostCounter`), `assignee_id`, `client_key`.
+- **Media claims** (since 0.3.0): `images` is a `CdnRefListField`, `cover` a
+  `CdnRefField` (stapel-core). The post claims its refs by construction under
+  the frozen key `posts/post/<id>` (`Post.cdn_claim`): every `save()`, delete
+  (instance, queryset, cascade) and `bulk_create` publishes the diff. A post
+  claims while its status is anything but `deleted` — draft, pending, blocked
+  and unpublished posts keep their photos; deleting (and GDPR erasure) releases
+  them. Without a CDN module installed the claim is a no-op. Never write
+  `images` / `cover` / `status` with `QuerySet.update()` or `bulk_update()`
+  (core raises `UntrackedCdnRefWrite`); use `stapel_core.django.cdn.claims.update`.
 - **Publication status** `draft | pending_moderation | published |
   unpublished` (+ `blocked` by moderation, `deleted` soft), `published_at`
   = first publication. Moves only through `services.publication` (table
@@ -246,6 +255,35 @@ only the author, the kind's publishers and moderators.
 | Notification | `notify_important` (per kind) | `post_id, title, category, post_url` | notifications registry |
 | Notification | `notify_assigned` (per kind) | `post_id, title, scope_seq, note, post_url` | notifications registry |
 
+## Upgrading to 0.3.0 (media claims)
+
+0.2.x never claimed post photos, so the CDN reaped every one 48 h after
+upload; existing rows hold refs the CDN does not know are in use. The
+migration `0004` re-types the two columns and runs no DDL (`sqlmigrate` is
+`-- (no-op)` on PostgreSQL). Backfill on a host that runs the CDN:
+
+1. Pause the CDN sweep (`sweep_unclaimed` task / beat entry).
+2. Deploy 0.3.0 (`stapel-core>=0.105.0`, `stapel-cdn>=0.33.0`) and migrate.
+3. `python manage.py cdn_claims_sync` — it re-asserts every claim from the
+   rows (additive, idempotent).
+4. Run it a second time: it must report `added: 0`.
+5. Restore the sweep.
+
+A host that patched the defect with its own `Post` signal and backfill
+(key `posts/post/<id>`) removes that signal in the commit that bumps the pin:
+the claims already stored stay valid, the field now owns publication, and two
+publishers of one key only race. The key `posts/post/<id>` is part of the
+contract; a test pins it.
+
+## Tests
+
+`tests/test_cdn_claims.py` runs the real CDN sweep a TTL plus an hour ahead
+(`stapel_cdn.testing.sweep_survival`) over news and appeal posts written
+through HTTP: survives, replaced photo released, deleted post reaped. The
+suite installs `stapel_cdn` (test extra) and `pyproject.toml` sets
+`cdn_claim_proof = "require"`: a whole run with an unproven claim model is
+red. The contract emission stays {posts + core}.
+
 ## Contract emission
 
 `make contract` emits `docs/{schema,schema.v2,flows,errors,capabilities}.json`,
@@ -260,6 +298,9 @@ translations: `STAPEL_REGEN_ERROR_I18N=1 pytest tests/test_error_i18n.py::test_r
   package. The one exception is `moderation.py`'s function-level import of
   the moderation registry after `find_spec`.
 - **Never set `status` directly**; go through `services.publication`.
+- **Never write `images`, `cover` or `status` with `QuerySet.update()` /
+  `bulk_update()`**; the claim sees only `save()`, delete and `bulk_create`
+  (use `stapel_core.django.cdn.claims.update`).
 - **Never call the audience resolver per row**; filter through
   `PostAudience` with the one per-request answer.
 - **Never store a conversation id on a post** — ask the room Function again.
