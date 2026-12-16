@@ -12,6 +12,7 @@ def settings_kwargs(
     *,
     root_urlconf: str = "stapel_posts.tests.urls",
     contract: bool = False,
+    with_cdn: bool = False,
 ) -> dict:
     rest_framework = {
         "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -32,7 +33,7 @@ def settings_kwargs(
                 "rest_framework.renderers.BrowsableAPIRenderer",
             ],
         })
-    return dict(
+    kwargs = dict(
         DATABASES=_databases(),
         SECRET_KEY="test-secret-key-not-for-production",
         INSTALLED_APPS=[
@@ -77,6 +78,17 @@ def settings_kwargs(
         MIGRATION_MODULES={} if _databases()["default"]["ENGINE"].endswith("postgresql") else {"users": None},
         REST_FRAMEWORK=rest_framework,
     )
+    if with_cdn:
+        # The suite proves its media claims against the real CDN (stapel_cdn.testing);
+        # the contract emission stays {posts + core}.
+        import tempfile
+
+        kwargs["INSTALLED_APPS"] = [*kwargs["INSTALLED_APPS"], "stapel_cdn"]
+        kwargs["STAPEL_CDN"] = {"ASSET_TYPES": ("post",)}
+        kwargs["MEDIA_ROOT"] = tempfile.mkdtemp(prefix="stapel_posts_media_")
+        if kwargs["MIGRATION_MODULES"]:
+            kwargs["MIGRATION_MODULES"] = {**kwargs["MIGRATION_MODULES"], "cdn": None}
+    return kwargs
 
 
 def _databases() -> dict:

@@ -141,7 +141,7 @@ def _owned() -> dict[str, str]:
     return owned_keys(source_texts("errors"), source_owners("errors"), THIS_PACKAGE)
 
 
-def test_regen():
+def test_regen(without_test_only_apps):
     """Regenerate (env-gated) or assert every catalog is a no-op regen (drift)."""
     if os.environ.get("STAPEL_REGEN_ERROR_I18N"):
         for lang in TARGET_LANGUAGES:
@@ -212,7 +212,20 @@ def test_the_shipped_language_set_is_exactly_the_gated_one():
     assert shipped == {f"errors.{lang}.json" for lang in TARGET_LANGUAGES}
 
 
-def test_error_reference_matches_a_fresh_regeneration(tmp_path):
+@pytest.fixture
+def without_test_only_apps(monkeypatch):
+    """The reference describes {posts + core}; the suite also installs stapel_cdn
+    (the media-claim proofs run against the real CDN), whose codes are not ours."""
+    from stapel_core.django.api import errors
+
+    real = errors.build_error_registry
+    monkeypatch.setattr(
+        errors, "build_error_registry",
+        lambda: [e for e in real() if e.get("owner") != "stapel_cdn"],
+    )
+
+
+def test_error_reference_matches_a_fresh_regeneration(tmp_path, without_test_only_apps):
     for lang in LANGUAGES:
         call_command("generate_error_docs", "--lang", lang, "--out", str(tmp_path),
                      "--translations", str(TRANSLATIONS), stdout=io.StringIO())

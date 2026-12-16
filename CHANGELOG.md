@@ -4,6 +4,33 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [Unreleased]
+
+Post photos are claimed. **Breaking for deployments** (floors, backfill); the
+API is unchanged.
+
+- **Fix: every post photo was destroyed 48 h after upload.** `Post.images` and
+  `Post.cover` never registered a claim with the CDN, so its collector reaped
+  them. They are now `CdnRefListField` / `CdnRefField` (stapel-core 0.105), and
+  `Post.cdn_claim` claims them by construction under the frozen key
+  `posts/post/<id>` (the key hosts that patched the defect already use). Live
+  means not `deleted`: draft, pending, blocked and unpublished posts keep their
+  photos; deleting a post, replacing a photo, GDPR erasure and the cascade all
+  release them. Every write path (`create_post`, `update_post`, `delete_post`,
+  `set_status`, the user merge, GDPR erasure) goes through `save()` or a
+  queryset `delete()`; none used `QuerySet.update` on a ref or watch field.
+- **Migration `0004_cdn_ref_fields`**: two `AlterField`, no DDL
+  (`sqlmigrate` prints `-- (no-op)` on PostgreSQL).
+- **Floors**: `stapel-core>=0.105.0,<1.0`; test extra `stapel-cdn>=0.33.0,<1.0`;
+  `cdn_claim_proof = "require"` in the pytest config.
+- **Tests**: `tests/test_cdn_claims.py` proves survival at TTL + 1 h for news and
+  appeal posts, reaping of a deleted post, release of a replaced photo, the
+  GDPR and merge paths, and pins the claim key; red against 0.2.3.
+- **Upgrade (hosts running the CDN)**: pause the CDN sweep, deploy, run
+  `manage.py cdn_claims_sync` (re-asserts every claim from the rows), run it
+  again and check `added: 0`, restore the sweep. A host with its own `Post`
+  signal patch removes it in the pin-bump commit. Details in MODULE.md.
+
 ## [0.2.3] - 2026-12-09
 
 Scope and read rules hold outside a request. Compatible patch: callers
