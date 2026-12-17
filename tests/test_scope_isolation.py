@@ -73,9 +73,11 @@ class TestSubjectCards:
         assert cards[str(here.pk)]["title"] == "Here" and cards[str(there.pk)]["gone"] is True
         assert self._cards({"keys": keys, "scope_key": ""})[str(here.pk)]["gone"] is True
 
-    def test_absent_fields_answer_as_0_2_2(self, two_scopes):
-        """A chat that sends only ``{keys}`` keeps its headers: every
-        published post, any scope, any kind (narrowing absent = 0.3.0)."""
+    def test_absent_fields_hide_private_and_addressed_posts(self, two_scopes):
+        """A chat that sends only ``{keys}`` keeps its headers for every
+        published post every member of its scope may read, any scope; a post
+        of a ``read: author`` kind and an addressed post are gone without a
+        viewer (fail-closed)."""
         member = two_scopes[0]
         here = make_post(member, title="Here", status=ContentStatus.PUBLISHED)
         there = make_post(member, scope_key="ws-2", title="There", status=ContentStatus.PUBLISHED)
@@ -84,7 +86,10 @@ class TestSubjectCards:
         draft = make_post(member, title="D", status=ContentStatus.DRAFT)
         cards = self._cards({"keys": [str(p.pk) for p in (here, there, ticket, memo, draft)]})
         assert [cards[str(p.pk)]["gone"] for p in (here, there, ticket, memo, draft)] == [
-            False, False, False, False, True]
+            False, False, True, True, True]
+        # The inversion: the same memo addressed to nobody keeps its card.
+        Post.objects.filter(pk=memo.pk).update(audience=[])
+        assert self._cards({"keys": [str(memo.pk)]})[str(memo.pk)]["title"] == "M"
 
     def test_one_request_per_call(self, two_scopes, settings):
         from django.utils.module_loading import import_string

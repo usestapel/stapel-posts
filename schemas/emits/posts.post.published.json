@@ -13,7 +13,8 @@
     "important",
     "audience",
     "published_at",
-    "first"
+    "first",
+    "reach"
   ],
   "properties": {
     "post_id": {
@@ -48,6 +49,14 @@
     },
     "first": {
       "type": "boolean"
+    },
+    "reach": {
+      "type": "string",
+      "enum": [
+        "scope",
+        "author"
+      ],
+      "description": "Who reads the post now: the whole scope, or the author and the processing side (the effective value). A subscriber that turns this fact into notices filters the recipients through readers_among."
     }
   },
   "additionalProperties": false

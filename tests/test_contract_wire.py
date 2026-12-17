@@ -54,7 +54,8 @@ OPERATIONS = _operations()
 
 KINDS = {"appeal": {"lifecycle": "appeal", "title": "required", "categories": ["a", "b"]},
          "bulletin": {"drafts": True, "premoderation": True, "publish_capability": "posts.process",
-                      "audience": True, "title": "required"}}
+                      "audience": True, "title": "required"},
+         "note": {"lifecycle": "appeal", "read": "post", "reach_default": "author", "reach_change": "author"}}
 LIFECYCLES = {"appeal": {
     "initial": "new",
     "states": {"new": {"label": "s.new"}, "done": {"label": "s.done", "terminal": True}},
@@ -115,7 +116,18 @@ def r_history(env):
     post_id = _appeal(env)
     env.client.post(f"{V1}/posts/{post_id}/transition/", {"to_state": "done"}, format="json")
     return [env.client.get(f"{V1}/posts/{post_id}/history/"),
-            env.client.get(f"{V1}/posts/{_populated(env).pk}/history/")]
+            env.client.get(f"{V1}/posts/{_populated(env).pk}/history/"),
+            env.client.get(f"{V1}/posts/{_reached(env)[0]}/history/")]
+
+
+def _reached(env):
+    post_id = env.client.post(f"{V1}/posts/", {"kind": "note", "body": "n"}, format="json").json()["id"]
+    return post_id, env.client.post(f"{V1}/posts/{post_id}/reach/", {"reach": "scope"}, format="json")
+
+
+def r_reach(env):
+    post_id, changed = _reached(env)
+    return [changed, env.client.post(f"{V1}/posts/{post_id}/reach/", {"reach": "scope"}, format="json")]
 
 
 def r_replay(env):
@@ -186,6 +198,7 @@ RECIPES = {
     ("POST", "/posts/api/v1/posts/{post_id}/discussion/", 200): r_discussion,
     ("POST", "/posts/api/v1/posts/", 200): r_replay,
     ("POST", "/posts/api/v1/posts/{post_id}/publication/", 200): r_publication,
+    ("POST", "/posts/api/v1/posts/{post_id}/reach/", 200): r_reach,
     ("POST", "/posts/api/v1/posts/{post_id}/assign/", 200): r_assign,
     ("GET", "/posts/api/v1/posts/{post_id}/assignments/", 200): r_assignments,
     ("GET", "/posts/api/v1/posts/{post_id}/assignees/", 200): r_assignees,

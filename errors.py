@@ -38,6 +38,8 @@ ERR_400_EXTRA_NOT_ALLOWED = "error.400.posts_extra_not_allowed"
 ERR_400_EXTRA_REQUIRED = "error.400.posts_extra_required"
 ERR_400_EXTRA_TOO_LARGE = "error.400.posts_extra_too_large"
 ERR_409_CLIENT_KEY_REUSED = "error.409.posts_client_key_reused"
+ERR_400_REACH_INVALID = "error.400.posts_reach_invalid"
+ERR_400_REACH_NOT_ALLOWED = "error.400.posts_reach_not_allowed"
 
 STAPEL_POSTS_ERRORS = {
     ERR_400_IMAGE_REF_INVALID: "This image is not a valid upload reference",
@@ -73,6 +75,8 @@ STAPEL_POSTS_ERRORS = {
     ERR_400_EXTRA_REQUIRED: "This kind of post needs additional data",
     ERR_400_EXTRA_TOO_LARGE: "The additional data is larger than {max} bytes",
     ERR_409_CLIENT_KEY_REUSED: "This request key was already used elsewhere; send a new one",
+    ERR_400_REACH_INVALID: "Choose who reads the post: the whole space or only its handlers",
+    ERR_400_REACH_NOT_ALLOWED: "Who reads this kind of post is not chosen per post",
 }
 
 #: Explicit remediation where the status heuristic would mislead.

@@ -147,6 +147,26 @@
         "note": "The post reaches its audience; an important one is announced once",
         "note_key": "flow.posts.publish.step.12.note",
         "ref": "posts.post.published"
+      },
+      {
+        "kind": "http",
+        "order": 13,
+        "note": "The author changes who reads the post",
+        "note_key": "flow.posts.publish.step.13.note",
+        "ref": "stapel_posts.views.PostReachView.post",
+        "endpoints": [
+          {
+            "method": "POST",
+            "path": "/posts/api/v1/posts/<int:post_id>/reach/"
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "order": 14,
+        "note": "The change of who reads the post is announced",
+        "note_key": "flow.posts.publish.step.14.note",
+        "ref": "posts.post.reach_changed"
       }
     ]
   },

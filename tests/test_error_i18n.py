@@ -75,6 +75,8 @@ _MACHINE_RU = {
     "error.400.posts_extra_required": "Для такого поста нужны дополнительные данные",
     "error.400.posts_extra_too_large": "Дополнительные данные больше {max} байт",
     "error.409.posts_client_key_reused": "Этот ключ запроса уже использован в другом месте, отправьте новый",
+    "error.400.posts_reach_invalid": "Выберите, кто читает пост: всё пространство или только те, кто его обрабатывает",
+    "error.400.posts_reach_not_allowed": "Для этого вида поста круг читателей не выбирается отдельно",
 }
 
 _MACHINE_ES = {
@@ -111,6 +113,8 @@ _MACHINE_ES = {
     "error.400.posts_extra_required": "Este tipo de publicación necesita datos adicionales",
     "error.400.posts_extra_too_large": "Los datos adicionales superan los {max} bytes",
     "error.409.posts_client_key_reused": "Esta clave de solicitud ya se usó en otro lugar; envía una nueva",
+    "error.400.posts_reach_invalid": "Elige quién lee la publicación: todo el espacio o solo quienes la gestionan",
+    "error.400.posts_reach_not_allowed": "En este tipo de publicación no se elige quién la lee",
 }
 
 _MACHINE = {"ru": _MACHINE_RU, "es": _MACHINE_ES}

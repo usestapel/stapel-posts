@@ -23,6 +23,7 @@ STATUS_MAX_LENGTH = 32
 CATEGORY_MAX_LENGTH = 64
 AUDIENCE_KEY_MAX_LENGTH = 64
 CLIENT_KEY_MAX_LENGTH = 64
+REACH_MAX_LENGTH = 16
 
 
 class ContentStatus(models.TextChoices):
@@ -37,6 +38,7 @@ class ContentStatus(models.TextChoices):
 class HistoryAxis(models.TextChoices):
     STATE = "state", "Lifecycle state"
     STATUS = "status", "Publication status"
+    REACH = "reach", "Reach"
 
 
 @access.standard
@@ -112,6 +114,11 @@ class Post(models.Model):
         max_length=STATE_MAX_LENGTH, blank=True, default="",
         help_text="Lifecycle state; '' when the kind has no lifecycle.",
     )
+    reach = models.CharField(
+        max_length=REACH_MAX_LENGTH, blank=True, default="", db_default="",
+        help_text="Who reads it, for a kind with read 'post': 'scope' or 'author'; anything else "
+                  "(unstamped '') reads as 'author'. Moves only through services.posts.set_reach.",
+    )
     state_changed_at = models.DateTimeField(
         null=True, blank=True, help_text="When state last moved; null without a lifecycle.",
     )
@@ -160,8 +167,8 @@ class Post(models.Model):
 
 @access.standard
 class PostStateChange(models.Model):
-    """One lifecycle move (``axis="state"``) or publication move
-    (``axis="status"``). Append-only: history is never edited or erased (an
+    """One lifecycle move (``axis="state"``), publication move
+    (``axis="status"``) or reach change (``axis="reach"``). Append-only: history is never edited or erased (an
     erased actor's id is blanked, the move stays)."""
 
     post = models.ForeignKey(
@@ -170,7 +177,7 @@ class PostStateChange(models.Model):
     )
     axis = models.CharField(
         max_length=8, choices=HistoryAxis.choices, default=HistoryAxis.STATE,
-        help_text="state: lifecycle move; status: publication move.",
+        help_text="state: lifecycle move; status: publication move; reach: who reads the post.",
     )
     from_state = models.CharField(
         max_length=STATE_MAX_LENGTH, blank=True, default="",

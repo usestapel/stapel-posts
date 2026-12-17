@@ -33,6 +33,7 @@ from .serializers import (
     PostResponseSerializer,
     PostUpdateRequestSerializer,
     PublicationRequestSerializer,
+    ReachRequestSerializer,
     StateChangeResponseSerializer,
     TransitionRequestSerializer,
 )
@@ -102,6 +103,9 @@ _LIST_PARAMETERS = [
                      description="Comma list of category keys."),
     OpenApiParameter("terminal", bool, OpenApiParameter.QUERY, required=False,
                      description="true: closed (terminal state); false: open."),
+    OpenApiParameter("finished", bool, OpenApiParameter.QUERY, required=False,
+                     description="true: the work is over (a finished or terminal state, reopenable or "
+                                 "not); false: the rest."),
     OpenApiParameter("expired", str, OpenApiParameter.QUERY, required=False,
                      enum=list(post_service.EXPIRED_FILTERS),
                      description="false (default): hide posts past expires_at; true: only those "
@@ -186,6 +190,7 @@ class PostsView(_PostsView):
             statuses=_csv(request, "status") or None,
             categories=_csv(request, "category"),
             terminal=_flag(request, "terminal"),
+            finished=_flag(request, "finished"),
             expired=expired if expired in post_service.EXPIRED_FILTERS else "false",
             assignee=str(request.query_params.get("assignee", "")).strip(),
             q=str(request.query_params.get("q", "")).strip()[:200],
@@ -207,7 +212,7 @@ class PostsView(_PostsView):
             category=data.get("category") or "", audience_keys=data.get("audience") or [],
             expires_at=data.get("expires_at"), important=bool(data.get("important")),
             client_key=data.get("client_key") or "", status=data.get("status") or "published",
-            extra=data.get("extra"),
+            extra=data.get("extra"), reach=data.get("reach") or None,
         )
         return self._post_response(request, post, status=201 if created else 200, replayed=not created)
 
@@ -259,6 +264,23 @@ class PostTransitionView(_PostsView):
         data = self.validated_request_data(request)
         post_service.transition(request, post_id, to_state=data["to_state"], note=data.get("note") or "",
                                 from_state=data.get("from_state") or "")
+        post, _ = post_service.get_visible(request, post_id)
+        return self._post_response(request, post)
+
+
+@extend_schema(tags=TAGS)
+class PostReachView(_PostsView):
+    """Change who reads a post of a read 'post' kind (scope or author)."""
+
+    request_serializer_class = ReachRequestSerializer
+    response_serializer_class = PostResponseSerializer
+
+    @extend_schema(operation_id="posts_reach_create", request=ReachRequestSerializer,
+                   responses={200: PostResponseSerializer})
+    @flow_step(PUBLISH, order=13, note="The author changes who reads the post")
+    def post(self, request, post_id):
+        data = self.validated_request_data(request)
+        post_service.set_reach(request, post_id, reach=data["reach"])
         post, _ = post_service.get_visible(request, post_id)
         return self._post_response(request, post)
 
@@ -397,16 +419,16 @@ class PostHistoryView(_PostsView):
 
     @extend_schema(operation_id="posts_history_list",
                    parameters=[OpenApiParameter("axis", str, OpenApiParameter.QUERY, required=False,
-                                                enum=["state", "status"],
-                                                description="Only lifecycle (state) or publication "
-                                                            "(status) moves; default both. Publication "
-                                                            "moves reach only the author, publishers "
-                                                            "and moderators.")],
+                                                enum=["state", "status", "reach"],
+                                                description="Only lifecycle (state), publication "
+                                                            "(status) or reach changes; default all. "
+                                                            "Publication moves reach only the author, "
+                                                            "publishers and moderators.")],
                    responses={200: StateChangeResponseSerializer(many=True)})
     @flow_step(TRACK, order=4, note="Read the status history")
     def get(self, request, post_id):
         axis = str(request.query_params.get("axis", "")).strip()
-        changes = post_service.history(request, post_id, axis=axis if axis in ("state", "status") else "")
+        changes = post_service.history(request, post_id, axis=axis if axis in ("state", "status", "reach") else "")
         _, kind = post_service.get_visible(request, post_id)
         dtos = get_state_change_presenter()().present_many(changes, kind.lifecycle)
         return self.serialized_response(dtos, many=True)

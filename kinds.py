@@ -1,6 +1,8 @@
 """Kinds and lifecycles — what a post is, as data.
 
-A KIND says who writes it, whether it needs a title, who reads it, how it
+A KIND says who writes it, whether it needs a title, who reads it (the
+whole scope, the author and the processing side, or per post: ``read:
+"post"`` with ``reach_default`` / ``reach_change``), how it
 is published (drafts, premoderation), its category vocabulary, whether it
 may be addressed to an audience, whether it has a lifecycle and whether it
 may open a discussion. ``KINDS`` merges over
@@ -9,9 +11,12 @@ policy is completed key by key from the built-in ``post`` policy, so a host
 states only what differs.
 
 A LIFECYCLE is a small state machine: ``initial``, ``states`` (each may be
-``terminal``, or ``stops_due`` — waiting on someone outside the processing
-side, never overdue), ``transitions`` ``{from: [rule, ...]}``, an optional
-``due_hours`` that stamps ``due_at`` on creation, and who may assign. A rule
+``terminal``; ``finished`` — the work is over but the state may be left
+again; or ``stops_due`` — waiting on someone outside the processing side,
+never overdue), ``transitions`` ``{from: [rule, ...]}``, an optional
+``due_hours`` that stamps ``due_at`` on creation, who may assign and
+``assign_moves`` ``{from: to}`` (assigning someone in ``from`` moves the
+post to ``to`` in the same transaction). A rule
 is a bare target state (moved by ``transition_capability``), a pair
 ``[to, actor]`` or ``{"to", "actor", "note"}`` where ``actor`` is
 ``capability:<name>`` or ``author`` and ``note`` is ``"required"`` or
@@ -24,7 +29,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 TITLE_POLICIES = ("required", "optional", "none")
-READ_POLICIES = ("scope", "author")
+READ_POLICIES = ("scope", "author", "post")
+#: Who reads one post of a ``read: "post"`` kind: the whole scope, or its
+#: author and the processing side.
+REACHES = ("scope", "author")
+#: ``reach_change``: nobody changes a post's reach after creation.
+REACH_CHANGE_NEVER = "never"
 EDIT_POLICIES = ("always", "initial", "never")
 ACTOR_AUTHOR = "author"
 ACTOR_CAPABILITY_PREFIX = "capability:"
@@ -97,13 +107,28 @@ class Lifecycle:
     due_hours: float | None = None
     assign_capability: str = ""
     assignee_capability: str = ""
+    assign_moves: dict = field(default_factory=dict)
 
     def is_terminal(self, state: str) -> bool:
         return bool((self.states.get(state) or {}).get("terminal"))
 
+    def is_finished(self, state: str) -> bool:
+        """The work is over: a ``finished`` state (it may still be left, a
+        reopen) or a terminal one (it may not)."""
+        return self.is_terminal(state) or bool((self.states.get(state) or {}).get("finished"))
+
     def stops_due(self, state: str) -> bool:
-        """Terminal, or waiting on someone the due time does not measure."""
-        return self.is_terminal(state) or bool((self.states.get(state) or {}).get("stops_due"))
+        """Finished, or waiting on someone the due time does not measure."""
+        return self.is_finished(state) or bool((self.states.get(state) or {}).get("stops_due"))
+
+    def assign_move(self, state: str) -> str:
+        """The state assigning someone in ``state`` moves the post to; ``""``
+        for none. Never out of a finished state and only along a declared
+        transition, whatever the setting says (E002 reports such entries)."""
+        target = str(self.assign_moves.get(state) or "")
+        if not target or target == state or self.is_finished(state) or not self.rules_to(state, target):
+            return ""
+        return target
 
     def rules(self, from_state: str) -> list[Rule]:
         return list(self.transitions.get(from_state) or [])
@@ -150,6 +175,8 @@ class Kind:
     extra: str = "none"
     create_hook: object = ""
     extra_reader: object = ""
+    reach_default: str = "author"
+    reach_change: tuple = ()
     raw: dict = field(default_factory=dict, compare=False)
 
     def author_may(self, policy: str, post) -> bool:
@@ -162,6 +189,21 @@ class Kind:
 
     def category_label(self, key: str) -> str:
         return str((self.categories.get(key) or {}).get("label") or "")
+
+
+def _reach_change_rules(raw) -> tuple[str, ...]:
+    """``reach_change`` as a tuple of actors (``author`` /
+    ``capability:<name>``); ``never``, empty or unreadable entries grant
+    nothing (system check E001 names them)."""
+    items = [raw] if isinstance(raw, str) else list(raw or []) if isinstance(raw, (list, tuple)) else []
+    out = []
+    for item in items:
+        if not isinstance(item, str) or item == REACH_CHANGE_NEVER:
+            continue
+        if item == ACTOR_AUTHOR or (item.startswith(ACTOR_CAPABILITY_PREFIX)
+                                    and len(item) > len(ACTOR_CAPABILITY_PREFIX)):
+            out.append(item)
+    return tuple(dict.fromkeys(out))
 
 
 def normalize_categories(raw) -> dict:
@@ -207,6 +249,7 @@ def lifecycle(name: str) -> Lifecycle | None:
     except InvalidRule:
         return None
     assign = str(raw.get("assign_capability") or default_cap)
+    moves = raw.get("assign_moves") or {}
     return Lifecycle(
         name=name,
         initial=str(raw.get("initial") or ""),
@@ -216,6 +259,7 @@ def lifecycle(name: str) -> Lifecycle | None:
         due_hours=float(due) if due not in (None, "") else None,
         assign_capability=assign,
         assignee_capability=str(raw.get("assignee_capability") or assign),
+        assign_moves={str(k): str(v) for k, v in dict(moves).items()} if isinstance(moves, dict) else {},
     )
 
 
@@ -223,6 +267,7 @@ def get_kind(name: str) -> Kind:
     policy = kind_policies().get(str(name or ""))
     if policy is None:
         raise UnknownKind(name)
+    reach_default = str(policy.get("reach_default") or "")
     return Kind(
         name=str(name),
         write_capability=str(policy.get("write_capability") or ""),
@@ -246,6 +291,8 @@ def get_kind(name: str) -> Kind:
         extra=str(policy.get("extra") or "none"),
         create_hook=policy.get("create_hook") or "",
         extra_reader=policy.get("extra_reader") or "",
+        reach_default=reach_default if reach_default in REACHES else "author",
+        reach_change=_reach_change_rules(policy.get("reach_change")),
         raw=policy,
     )
 
@@ -255,7 +302,7 @@ def kind_names() -> list[str]:
 
 
 __all__ = [
-    "ACTOR_AUTHOR", "ACTOR_CAPABILITY_PREFIX", "AUTHOR_MOVE_POLICIES", "EDIT_POLICIES", "EXTRA_POLICIES", "NOTE_POLICIES", "READ_POLICIES",
-    "TITLE_POLICIES", "InvalidRule", "Kind", "Lifecycle", "Rule", "UnknownKind", "get_kind",
+    "ACTOR_AUTHOR", "ACTOR_CAPABILITY_PREFIX", "AUTHOR_MOVE_POLICIES", "EDIT_POLICIES", "EXTRA_POLICIES", "NOTE_POLICIES", "REACHES",
+    "REACH_CHANGE_NEVER", "READ_POLICIES", "TITLE_POLICIES", "InvalidRule", "Kind", "Lifecycle", "Rule", "UnknownKind", "get_kind",
     "kind_names", "kind_policies", "lifecycle",
 ]

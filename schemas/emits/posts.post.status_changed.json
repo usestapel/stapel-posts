@@ -11,7 +11,8 @@
     "from_status",
     "to_status",
     "actor_id",
-    "change_id"
+    "change_id",
+    "reach"
   ],
   "properties": {
     "post_id": {
@@ -37,6 +38,14 @@
     },
     "change_id": {
       "type": "string"
+    },
+    "reach": {
+      "type": "string",
+      "enum": [
+        "scope",
+        "author"
+      ],
+      "description": "Who reads the post now: the whole scope, or the author and the processing side (the effective value). A subscriber that turns this fact into notices filters the recipients through readers_among."
     }
   },
   "additionalProperties": false

@@ -60,6 +60,14 @@
       "hash": "6a9a9eea0d20694f",
       "origin": "llm"
     },
+    "error.400.posts_reach_invalid": {
+      "hash": "a79f036a3c215b45",
+      "origin": "llm"
+    },
+    "error.400.posts_reach_not_allowed": {
+      "hash": "997af59442925fd3",
+      "origin": "llm"
+    },
     "error.400.posts_status_not_allowed": {
       "hash": "d0f9cfc16d4bcf69",
       "origin": "llm"
@@ -192,6 +200,14 @@
     },
     "error.400.posts_note_required": {
       "hash": "6a9a9eea0d20694f",
+      "origin": "llm"
+    },
+    "error.400.posts_reach_invalid": {
+      "hash": "a79f036a3c215b45",
+      "origin": "llm"
+    },
+    "error.400.posts_reach_not_allowed": {
+      "hash": "997af59442925fd3",
       "origin": "llm"
     },
     "error.400.posts_status_not_allowed": {

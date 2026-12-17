@@ -6,7 +6,9 @@ Who may assign is the lifecycle's ``assign_capability`` (default: its
 provider's ``member_holds``, since the assignee is not the caller. The
 candidates a client offers come from the provider's ``members_holding``
 (:func:`candidates`). Only a published post is assigned: nobody but its
-author and publishers could open anything else.
+author and publishers could open anything else. A lifecycle's
+``assign_moves`` ``{from: to}`` moves a post assigned in ``from`` to ``to``
+in the same transaction, on the assign capability alone.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from ..errors import (
     ERR_503_ASSIGNEE_UNVERIFIABLE,
     ERR_503_ASSIGNEES_UNAVAILABLE,
 )
-from ..models import ContentStatus, PostAssignment
+from ..models import ContentStatus, PostAssignment, PostStateChange
 from . import PostsError, events
 from .access import forbidden, may_act, may_assign, require_writer
 
@@ -53,8 +55,13 @@ def _assignee_ok(scope_key: str, user_id: str, capability: str) -> bool:
 
 
 def assign(request, post_id, *, assignee_id: str, note: str = "") -> PostAssignment | None:
-    """(Re)assign a post; ``""`` unassigns. ``None`` when nothing changes."""
-    from .posts import _locked
+    """(Re)assign a post; ``""`` unassigns. ``None`` when nothing changes.
+
+    Assigning someone (not unassigning) in a state that is a key of the
+    lifecycle's ``assign_moves`` also moves the post: one state history row
+    by the assigner and ``posts.post.state_changed`` with ``via: assign``.
+    """
+    from .posts import _locked, notify_state_change
 
     actor = require_writer(request)
     assignee_id = str(assignee_id or "").strip()
@@ -71,8 +78,23 @@ def assign(request, post_id, *, assignee_id: str, note: str = "") -> PostAssignm
             actor_id=actor, note=(note or "").strip(),
         )
         post.assignee_id = assignee_id
-        post.save(update_fields=["assignee_id", "updated_at"])
-        emit(events.EVENT_POST_ASSIGNED, events.assigned_payload(post, row), key=str(post.pk))
+        fields = ["assignee_id", "updated_at"]
+        target = lc.assign_move(post.state) if assignee_id else ""
+        change = None
+        if target:
+            change = PostStateChange.objects.create(post=post, from_state=post.state, to_state=target,
+                                                    actor_id=actor)
+            post.state = target
+            post.state_changed_at = change.created_at
+            fields += ["state", "state_changed_at"]
+        post.save(update_fields=fields)
+        emit(events.EVENT_POST_ASSIGNED, events.assigned_payload(post, row, change), key=str(post.pk))
+        if change is not None:
+            emit(events.EVENT_STATE_CHANGED,
+                 events.state_changed_payload(post, change, via=events.VIA_ASSIGN, assignment_id=row.pk),
+                 key=str(post.pk))
+    if change is not None:
+        notify_state_change(post, kind, change)
     if assignee_id and assignee_id != actor:
         events.notify_after_commit(kind.notify_assigned, assignee_id, {
             "post_id": str(post.pk),

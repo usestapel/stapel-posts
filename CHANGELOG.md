@@ -4,6 +4,138 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [Unreleased]
+
+Per-post reach, finished states, assign moves. Ships as **0.4.0** (pre-1.0
+minor = breaking): consumers pinned `>=0.3.0,<0.4` move the ceiling on
+purpose, after reading the list below.
+
+### Breaking / behaviour changes
+
+- **`posts.subject_cards` without `viewer_id` fails closed.** With no
+  reader to ask, only a post every member of its scope may read keeps its
+  card: effective reach `scope` AND no audience. Every post of a
+  `read: "author"` kind, a private or unstamped post of a `read: "post"`
+  kind and every addressed post are answered `gone`; before, any published
+  post got its card, so a caller that left out `viewer_id` revealed private
+  and addressed posts. A chat that asks only `{keys}` now shows such posts
+  as gone to everyone, their author and audience included: set
+  `card_scoped: True` (stapel-chat >= 0.15.2) on subject types served by
+  `posts.subject_cards`, so it sends `viewer_id` and `scope_key`.
+- **An important post nobody else may read is announced to nobody.**
+  `announce_important` sent `notify_important` to the whole audience even
+  for a `read: "author"` kind, whose recipients could not open the post. A
+  post whose effective reach is `author` now announces to nobody, and
+  opening it to `scope` later does not announce it either (an announcement
+  belongs to the first publication; a host that wants a late one reacts to
+  `posts.post.reach_changed`).
+- **Event payloads grow.** `posts.post.published`, `status_changed` and
+  `state_changed` gain `reach` (the effective value at the fact; a
+  subscriber that fans a fact out to people filters through
+  `readers_among`); `state_changed` gains `via` (`transition` | `assign`)
+  and `assignment_id`; `posts.post.assigned` gains `state_change_id`;
+  `posts.post.created` gains `reach`. Every new field is required in
+  `schemas/emits/`: a consumer that validates against a copied schema takes
+  the new one.
+- **E001 / E002 refuse more settings** (see Checks): a deployment whose
+  `KINDS` / `LIFECYCLES` passed 0.3.0 still passes unless it uses the new
+  keys.
+
+### Added
+
+- **Per-post reach.** A kind may say `read: "post"`: each post is read by
+  the whole scope (`reach: "scope"`) or by its author and the processing
+  side only (`reach: "author"`). New kind keys `reach_default`
+  (`scope` | `author`, default `author`) and `reach_change` (`never`
+  default | `author` | `capability:<name>` | a list of the last two). The
+  author chooses on create (`reach` in `POST posts/`); `POST
+  posts/<id>/reach/ {"reach"}` changes it (`services.posts.set_reach`):
+  one history row on the new `reach` axis and one `posts.post.reach_changed`
+  per real change of the EFFECTIVE reach (an unstamped row asked for
+  `author` is stamped silently). A change never locks its maker out:
+  narrowing to `author` is for the author and the processing side only
+  (`access.may_change_reach(..., to)`), so a capability holder off the
+  processing side cannot narrow a post and lose it. New error keys
+  `error.400.posts_reach_invalid` and `error.400.posts_reach_not_allowed`
+  (ru, es).
+- **One rule, fail-closed.** `services.access.effective_reach(post, kind)`;
+  an unstamped or unknown stored value reads as `author`. `can_see` and the
+  list's `_visible_q` apply it, so the single read, lists, search, counts,
+  history, assignments, assignees, the discussion door, `posts.subject_cards`
+  with a viewer and `readers_among` all follow it.
+  `access.is_processing_side` is the processing-side test split out of
+  `sees_all_of_kind`, which keeps its 0.3.0 answers for `scope` and
+  `author` kinds.
+- **Wire, additive.** `PostResponse.reach` (effective, always `scope` |
+  `author`) and `reach_editable`; `KindResponse.read`, `reach_default`,
+  `author_changes_reach`; history `axis` gains `reach` (enum
+  `HistoryAxisEnum`); new components `ReachRequest`, `ReachEnum`,
+  `ReadPolicyEnum`.
+- **Finished states.** A lifecycle state may carry `finished: true`: the work
+  is over but the state may be left again (a reopen), unlike `terminal`,
+  which keeps its meaning and its E002 rule. `Lifecycle.is_finished` (true
+  for terminal states too); a finished state stops the due clock and ranks
+  `closed` in `ordering=attention`. List filter `finished=true|false`;
+  `State` / `Transition` objects gain `finished`.
+- **Assign moves.** Lifecycle key `assign_moves: {"<from>": "<to>"}`:
+  assigning someone to a post in `<from>` moves it to `<to>` in the same
+  transaction and lock (one state history row by the assigner, the
+  author's `notify_state_change`), on the assign capability alone; no note
+  rule is applied and the move carries no note. Unassigning moves nothing;
+  `Lifecycle.assign_move` never moves out of a finished state or along an
+  undeclared transition, whatever the setting says.
+- **Presenter without actions.** `PostPresenter.present(...,
+  actions=False)` / `present_many(..., actions=False)` computes no offered
+  action (`transitions`, `statuses` empty; `editable`, `deletable`,
+  `assignable`, `reach_editable` false) and asks the scope provider no
+  capability for them: for a host that projects posts into a shape without
+  actions. The views are unchanged. `status_reason` now asks whether the
+  viewer publishes the kind only when there is a reason to show.
+- **Checks.** E001 knows `read: "post"`, validates `reach_default` /
+  `reach_change` (a `read: "post"` kind needs a processing side, as
+  `author` does) and refuses a `reach_change` capability that is not one
+  of the kind's processing-side capabilities. E002 refuses an unsafe
+  `assign_moves` entry: an unknown state, a finished or terminal `<from>`,
+  a move that is not a declared transition, one whose every rule requires
+  a note, and chains (`{a: b, b: c}`, where every reassignment in `b` would
+  advance the post again).
+- **Admin.** `Post.reach` is shown in the list and filter and is
+  read-only (an edit there would skip the history row and the event); the
+  history inline shows the axis.
+- **Migration `0005_post_reach`**: `AddField Post.reach` (`varchar(16)`,
+  `db_default ''`, so rows written by the previous release during a rolling
+  deploy are valid) and an `AlterField` of `PostStateChange.axis` that only
+  adds the `reach` choice (no DDL). No backfill.
+- **Tests.** The route walk requires every `<post_id>` route to answer a
+  non-reader 404 byte for byte as for an absent id (a 403 or an
+  `{"exists": true}` answer is an existence oracle; a test proves both turn
+  it red), compares the other routes' reads with the answers from before
+  the post existed, calls every `posts.*` Function and captures every event
+  name in `schemas/emits/`. The test extra is `stapel-cdn[images]>=0.34.0`
+  and CI installs `libvips-dev` (cdn 0.34 re-encodes every upload with
+  libvips in a child process); `test_the_image_stack_is_installed` names
+  that cause before the claim proofs run.
+
+### Upgrade
+
+- **Upgrade first, switch kinds later.** Deploy 0.4.0 with `KINDS`
+  unchanged and migrate. Do NOT switch an existing kind to `read: "post"`
+  in the same deploy: until the last old pod is gone, old pods serve the
+  kind by its old policy, and 0.3.0 reads an unknown `read: "post"` as
+  `scope` — either way they show its rows, private ones written by new pods
+  included, to the whole scope. Switch the kind in a later deploy, or
+  introduce the policy under a new kind name that old pods do not serve.
+- Rows of a kind switched to `read: "post"` are private until the host
+  stamps `reach` (`Post.objects.filter(kind=..., reach="").update(reach="scope")`
+  in the host's own data migration or command; no history, no event).
+- On `posts.post.reach_changed` to `author`, evict non-readers from the
+  post's discussion room, sockets and caches (`readers_among`); posts
+  narrows only its own reads.
+- `posts.moderation_content` is service-only (no read check): never proxy
+  it to a user's request.
+- Chats: `card_scoped: True` on the `post` subject type (stapel-chat >=
+  0.15.2).
+
 ## [0.3.0] - 2026-12-16
 
 Post photos are claimed. **Breaking for deployments** (floors, backfill); the

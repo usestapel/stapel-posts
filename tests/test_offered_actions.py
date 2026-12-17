@@ -107,8 +107,9 @@ class TestLifecycleWalk:
         moves = client_for(agent).get(f"{V1}/posts/{post.pk}/").json()["transitions"]
         assert moves == [
             {"name": "escalated", "label": "t.escalated", "terminal": False, "stops_due": False,
+             "finished": False, "note": "optional"},
+            {"name": "done", "label": "t.done", "terminal": False, "stops_due": True, "finished": False,
              "note": "optional"},
-            {"name": "done", "label": "t.done", "terminal": False, "stops_due": True, "note": "optional"},
         ]
 
 

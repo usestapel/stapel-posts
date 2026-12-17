@@ -21,6 +21,7 @@ PUBLISH.human(order=1, note="The member opens the composer")
 PUBLISH.action("posts.post.created", order=11, note="The new post is announced (identity only)")
 PUBLISH.action("posts.post.published", order=12,
                note="The post reaches its audience; an important one is announced once")
+PUBLISH.action("posts.post.reach_changed", order=14, note="The change of who reads the post is announced")
 
 TRACK = Flow(
     "posts.track",
