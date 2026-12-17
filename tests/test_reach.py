@@ -14,7 +14,7 @@ from stapel_posts.services import audience as audience_service
 from stapel_posts.services.access import readers_among, request_for, sees_all_of_kind
 
 from .factories import make_post
-from .helpers import V1, ids, key
+from .helpers import V1, emitted_event_names, ids, key
 from .test_tracking import _user
 
 pytestmark = pytest.mark.django_db
@@ -185,6 +185,22 @@ class TestRead:
         private.save(update_fields=["reach"])
         assert subject_cards({"keys": [str(private.pk)]})["cards"][str(private.pk)]["title"] == CANARY
 
+    def test_subject_cards_without_a_viewer_hide_addressed_posts(self, town):
+        addressed = _post(town, reach="scope", title=CANARY, audience=("zone:a",))
+        memo = _post(town, "memo", title=CANARY, audience=("zone:a",))
+        for row in (addressed, memo):
+            for extra in ({}, {"scope_key": "ws-1"}):
+                card = subject_cards({"keys": [str(row.pk)], **extra})["cards"][str(row.pk)]
+                assert card == {"id": str(row.pk), "gone": True}, (row.kind, extra)
+            # The audience's member, named, reads it; an outsider of the
+            # audience does not.
+            for user, shown in ((town.member, True), (town.stranger, False)):
+                card = subject_cards({"keys": [str(row.pk)], "viewer_id": str(user.pk)})["cards"][str(row.pk)]
+                assert (card.get("title") == CANARY) is shown, (row.kind, user.username)
+        # The inversion: addressed to nobody, the card is shown without a viewer.
+        Post.objects.filter(pk=addressed.pk).update(audience=[])
+        assert subject_cards({"keys": [str(addressed.pk)]})["cards"][str(addressed.pk)]["title"] == CANARY
+
     def test_processing_side_reads_every_reach(self, town):
         from stapel_posts.kinds import get_kind
 
@@ -252,47 +268,138 @@ def _walk_functions(post, member) -> list[str]:
     return names
 
 
-def test_every_route_hides_a_private_post(town, client_for, captured_events):
+def _ask_route(client, method, url, body):
+    return getattr(client, method)(url, body, format="json") if body else getattr(client, method)(url)
+
+
+def _walk_routes(client, post_id, missing_id, baseline=None, *, reads_only=False) -> tuple[list, list[str]]:
+    """Every mounted route and method as ``client``, reads first (only reads
+    with ``reads_only``: a reader's writes would change the post). A route
+    with ``<post_id>`` is asked about ``post_id`` and about ``missing_id`` (no
+    such row): both must answer 404 with the same body, so the answer cannot
+    tell a hidden post from an absent one (403 or any other difference is an
+    existence oracle). Other routes must not carry the canary, and their
+    reads must equal ``baseline`` (the answers before the post existed)."""
+    walked, problems = [], []
+    routes = [(route, name, method) for route, name, methods in _routes() for method in methods
+              if method == "get" or not reads_only]
+    routes.sort(key=lambda r: r[2] != "get")
+    for route, name, method in routes:
+        body = dict(_BODIES.get((name, method), {}))
+        if body.get("assignee_id") == "__processor__":
+            body["assignee_id"] = str(Post.objects.get(pk=post_id).author_id)
+        query = _QUERIES.get(name, "") if method == "get" else ""
+        if "<int:post_id>" in route:
+            answers = []
+            for target in (post_id, missing_id):
+                path = route.replace("<int:post_id>", str(target))
+                assert "<" not in path, f"route {route!r} has a parameter this test cannot fill: classify it"
+                answers.append(_ask_route(client, method, f"{V1}/{path}{query}", body))
+            hidden, absent = answers
+            walked.append((method.upper(), route, hidden.status_code))
+            if hidden.status_code != 404:
+                problems.append(f"{method.upper()} {route}: {hidden.status_code}, not 404")
+            if (hidden.status_code, hidden.content) != (absent.status_code, absent.content):
+                problems.append(f"{method.upper()} {route}: a hidden post answers unlike an absent one")
+            continue
+        assert "<" not in route, f"route {route!r} has a parameter this test cannot fill: classify it"
+        r = _ask_route(client, method, f"{V1}/{route}{query}", body)
+        walked.append((method.upper(), route, r.status_code))
+        if CANARY in r.content.decode():
+            problems.append(f"{method.upper()} {route}: carries the canary")
+        if method == "get" and baseline is not None and (r.status_code, r.content) != baseline.get(route):
+            problems.append(f"{method.upper()} {route}: answers differently once the post exists")
+    return walked, problems
+
+
+def _baseline(client) -> dict:
+    out = {}
+    for route, name, methods in _routes():
+        if "<" not in route and "get" in methods:
+            r = client.get(f"{V1}/{route}{_QUERIES.get(name, '')}")
+            out[route] = (r.status_code, r.content)
+    return out
+
+
+def _private_post(town, client_for):
     created = client_for(town.author).post(
         f"{V1}/posts/", {"kind": "request", "title": CANARY, "body": f"{CANARY} body", "reach": "author"},
         format="json")
-    post = Post.objects.get(pk=created.json()["id"])
-    before = Post.objects.values().get(pk=post.pk)
+    return Post.objects.get(pk=created.json()["id"])
+
+
+def test_every_route_hides_a_private_post(town, client_for, captured_events):
     member = client_for(town.stranger)
-    walked = []
-    for route, name, methods in _routes():
-        path = route.replace("<int:post_id>", str(post.pk))
-        assert "<" not in path, f"route {route!r} has a parameter this test cannot fill: classify it"
-        for method in methods:
-            body = dict(_BODIES.get((name, method), {}))
-            if body.get("assignee_id") == "__processor__":
-                body["assignee_id"] = str(town.processor.pk)
-            url = f"{V1}/{path}{_QUERIES.get(name, '') if method == 'get' else ''}"
-            r = getattr(member, method)(url, body, format="json") if body else getattr(member, method)(url)
-            walked.append((method.upper(), route, r.status_code))
-            if r.status_code in (401, 403, 404):
-                continue
-            assert r.status_code < 300, (method, route, r.status_code)
-            assert CANARY not in r.content.decode(), (method, route)
+    baseline = _baseline(member)
+    post = _private_post(town, client_for)
+    missing = Post.objects.order_by("-pk").first().pk + 1000
+    before = Post.objects.values().get(pk=post.pk)
+    walked, problems = _walk_routes(member, post.pk, missing, baseline)
+    assert problems == []
     assert len(walked) >= 15 and any(route == "posts/<int:post_id>/reach/" for _, route, _ in walked)
+    assert sum(1 for _, route, _ in walked if "<int:post_id>" in route) >= 10
     assert Post.objects.values().get(pk=post.pk) == before
     functions = _walk_functions(post, town.stranger)
     assert "posts.subject_cards" in functions
-    # Facts on the bus carry identity, never content; the member's own
-    # GDPR export carries only their posts.
+    # Facts on the bus carry identity, never content (every emitted name is
+    # captured); the member's own GDPR export carries only their posts.
+    assert "posts.post.reach_changed" in emitted_event_names()
     assert captured_events and all(CANARY not in str(e.payload) for e in captured_events)
     from stapel_posts.gdpr import PostsGDPRProvider
 
     assert CANARY not in str(PostsGDPRProvider().export(town.stranger.pk))
-    # Inversion: the canary is there to be found by whoever may read it.
+    # Inversion: whoever may read it tells the post from an absent one, and
+    # finds the canary.
     author = client_for(town.author)
+    _, seen = _walk_routes(author, post.pk, missing, reads_only=True)
+    assert any(p.startswith("GET posts/<int:post_id>/:") for p in seen), seen
     assert CANARY in author.get(f"{V1}/posts/{post.pk}/").content.decode()
     assert author.post(f"{V1}/posts/{post.pk}/reach/", {"reach": "scope"}, format="json").status_code == 200
     assert CANARY in member.get(f"{V1}/posts/{post.pk}/").content.decode()
     assert CANARY in member.get(f"{V1}/posts/?q={CANARY}").content.decode()
+    _, opened = _walk_routes(member, post.pk, missing, baseline, reads_only=True)
+    assert any("answers differently once the post exists" in p for p in opened), opened
     from stapel_core.comm import call
 
     assert call("posts.subject_cards", {"keys": [str(post.pk)]})["cards"][str(post.pk)]["title"] == CANARY
+
+
+def test_the_walk_sees_existence_oracles(town, client_for, monkeypatch):
+    """The walk is red on the two oracles a content check misses: a write
+    that refuses a hidden post with 403 (an absent one is 404), and a route
+    that answers ``{"exists": true}``."""
+    from stapel_posts.services import posts as post_service
+    from stapel_posts.services.access import can_see, forbidden
+    from stapel_posts.views import PostAssignmentsView
+
+    member = client_for(town.stranger)
+    post = _private_post(town, client_for)
+    missing = post.pk + 1000
+    real_locked = post_service._locked
+
+    def refusing_locked(request, post_id):
+        row = Post.objects.filter(pk=post_id).first()
+        if row is not None:
+            from stapel_posts.kinds import get_kind
+
+            if not can_see(request, row, get_kind(row.kind)):
+                raise forbidden()
+        return real_locked(request, post_id)
+
+    monkeypatch.setattr(post_service, "_locked", refusing_locked)
+    _, problems = _walk_routes(member, post.pk, missing)
+    assert any(p == "POST posts/<int:post_id>/transition/: 403, not 404" for p in problems), problems
+    monkeypatch.setattr(post_service, "_locked", real_locked)
+    assert _walk_routes(member, post.pk, missing)[1] == []
+
+    def telling(self, request, post_id):
+        from rest_framework.response import Response
+
+        return Response({"exists": Post.objects.filter(pk=post_id).exists()})
+
+    monkeypatch.setattr(PostAssignmentsView, "get", telling)
+    _, problems = _walk_routes(member, post.pk, missing)
+    assert "GET posts/<int:post_id>/assignments/: a hidden post answers unlike an absent one" in problems
 
 
 class TestWrites:
@@ -364,6 +471,89 @@ class TestWrites:
             "assignee_id": "", "from_reach": "author", "to_reach": "scope", "actor_id": str(town.author.pk),
             "change_id": str(rows()[0].pk)}
         assert len(emitted()) == 2
+
+    def test_facts_carry_the_effective_reach(self, town, client_for, captured_events):
+        """``published``, ``status_changed`` and ``state_changed`` say who
+        reads the post at the fact, so a subscriber never fans a private
+        post out to the scope."""
+        author, processor = client_for(town.author), client_for(town.processor)
+        draft = author.post(f"{V1}/posts/", {"kind": "request", "body": "x", "reach": "author",
+                                             "status": "draft"}, format="json").json()["id"]
+        assert author.post(f"{V1}/posts/{draft}/publication/", {"to_status": "published"},
+                           format="json").status_code == 200
+        assert processor.post(f"{V1}/posts/{draft}/transition/", {"to_state": "accepted"},
+                              format="json").status_code == 200
+        assert author.post(f"{V1}/posts/{draft}/reach/", {"reach": "scope"}, format="json").status_code == 200
+        assert processor.post(f"{V1}/posts/{draft}/transition/", {"to_state": "in_progress"},
+                              format="json").status_code == 200
+        unstamped = _post(town, reach="", status="draft")
+        assert author.post(f"{V1}/posts/{unstamped.pk}/publication/", {"to_status": "published"},
+                           format="json").status_code == 200
+        facts = [(e.event_type, e.payload["post_id"], e.payload["reach"]) for e in captured_events
+                 if e.event_type in ("posts.post.published", "posts.post.status_changed",
+                                     "posts.post.state_changed")]
+        d, u = str(draft), str(unstamped.pk)
+        assert facts == [
+            ("posts.post.status_changed", d, "author"), ("posts.post.published", d, "author"),
+            ("posts.post.state_changed", d, "author"), ("posts.post.state_changed", d, "scope"),
+            ("posts.post.status_changed", u, "author"), ("posts.post.published", u, "author")]
+        memo = client_for(town.author).post(f"{V1}/posts/", {"kind": "memo", "body": "x"}, format="json")
+        published = [e.payload for e in captured_events if e.event_type == "posts.post.published"]
+        assert published[-1]["post_id"] == str(memo.json()["id"]) and published[-1]["reach"] == "scope"
+
+    def test_reach_change_never_locks_out_its_maker(self, town, client_for, space):
+        """A ``reach_change`` capability held off the processing side may
+        open a post but never narrow it to ``author`` (the holder would lose
+        it: the change commits, the answer is 404, there is no undo)."""
+        from stapel_posts.checks import check_kinds
+
+        keeper = _user("keeper")
+        space.add(keeper, REACH_CAP)
+        client = client_for(keeper)
+        post = _post(town, "staffed", reach="scope")
+        body = client.get(f"{V1}/posts/{post.pk}/").json()
+        assert body["reach"] == "scope" and body["reach_editable"] is False
+        r = client.post(f"{V1}/posts/{post.pk}/reach/", {"reach": "author"}, format="json")
+        assert r.status_code == 403 and key(r) == "error.403.posts_forbidden"
+        assert Post.objects.get(pk=post.pk).reach == "scope"
+        assert not PostStateChange.objects.filter(post=post, axis=HistoryAxis.REACH).exists()
+        # Opening keeps them a reader: admitted. (They cannot see a private
+        # post to begin with, so this is the stamped no-op path.)
+        assert client.post(f"{V1}/posts/{post.pk}/reach/", {"reach": "scope"}, format="json").status_code == 200
+        # The inversion: the processing side, holding the same capability,
+        # narrows and still reads the post.
+        r = client_for(town.processor).post(f"{V1}/posts/{post.pk}/reach/", {"reach": "author"}, format="json")
+        assert r.status_code == 200 and r.json()["reach"] == "author"
+        # And the boot check refuses such a kind outright.
+        errors = [f.msg for f in check_kinds(None) if f.id == "stapel_posts.E001"]
+        assert len(errors) == 2 and all("req.reach" in m for m in errors), errors
+        assert {m.split("[")[2].split("]")[0] for m in errors} == {"'staffed'", "'both'"}
+
+    def test_reach_change_capability_of_the_processing_side_passes_e001(self, town, settings):
+        from stapel_posts.checks import check_kinds
+
+        kinds = {**KINDS, "staffed": {**KINDS["staffed"], "reach_change": f"capability:{PROCESS}"},
+                 "both": {**KINDS["both"], "reach_change": ["author", f"capability:{PROCESS}"]}}
+        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "KINDS": kinds}
+        assert [f.msg for f in check_kinds(None) if f.id == "stapel_posts.E001"] == []
+
+    def test_unstamped_row_set_to_its_effective_reach_is_stamped_silently(self, town, client_for,
+                                                                         captured_events):
+        post = _post(town, reach="")
+        client = client_for(town.author)
+        r = client.post(f"{V1}/posts/{post.pk}/reach/", {"reach": "author"}, format="json")
+        assert r.status_code == 200 and r.json()["reach"] == "author"
+        assert Post.objects.get(pk=post.pk).reach == "author"
+        assert not PostStateChange.objects.filter(post=post, axis=HistoryAxis.REACH).exists()
+        assert [e for e in captured_events if e.event_type == "posts.post.reach_changed"] == []
+        # The inversion: an unstamped row opened to the scope is a real
+        # change, recorded from its effective "author".
+        other = _post(town, reach="")
+        assert client.post(f"{V1}/posts/{other.pk}/reach/", {"reach": "scope"}, format="json").status_code == 200
+        rows = PostStateChange.objects.filter(post=other, axis=HistoryAxis.REACH)
+        assert [(c.from_state, c.to_state) for c in rows] == [("author", "scope")]
+        changed = [e.payload for e in captured_events if e.event_type == "posts.post.reach_changed"]
+        assert [(c["from_reach"], c["to_reach"]) for c in changed] == [("author", "scope")]
 
     def test_reach_rows_reach_every_reader_of_the_history(self, town, client_for):
         post = _post(town, reach="author")
@@ -468,3 +658,46 @@ def test_scope_and_author_kinds_unchanged(town, client_for):
         assert sees_all_of_kind(request_for(user), "ws-1", get_kind("memo")) is True
     assert sees_all_of_kind(request_for(town.stranger), "ws-1", get_kind("ticket")) is False
     assert sees_all_of_kind(request_for(town.processor), "ws-1", get_kind("ticket")) is True
+
+
+def test_presenter_skips_actions_on_request(town, monkeypatch):
+    """``actions=False`` computes no offered action and asks the scope
+    provider no capability; the read fields are unchanged."""
+    from stapel_posts.presenters import PostPresenter
+    from stapel_posts.services import access
+
+    asked = []
+    real_ask = access._ask
+
+    def counting(request, scope_key, question, capability=""):
+        if question != "read":
+            asked.append(capability)
+        return real_ask(request, scope_key, question, capability)
+
+    monkeypatch.setattr(access, "_ask", counting)
+    posts = [_post(town, reach=r) for r in ("scope", "author")]
+    bare = PostPresenter().present_many(posts, request_for(town.processor), actions=False)
+    assert asked == []
+    assert [(d.transitions, d.statuses, d.editable, d.deletable, d.assignable, d.reach_editable)
+            for d in bare] == [([], [], False, False, False, False)] * 2
+    assert [d.reach for d in bare] == ["scope", "author"]
+    single = PostPresenter().present(posts[0], request_for(town.processor), actions=False)
+    assert asked == [] and single.transitions == []
+    # The inversion: the default computes them, asking the provider.
+    full = PostPresenter().present_many(posts, request_for(town.processor))
+    assert asked and all(d.transitions and d.reach_editable is False for d in full)
+    assert [d.assignable for d in full] == [True, True]
+    for a, b in zip(bare, full):
+        assert (a.id, a.title, a.body, a.state, a.reach, a.status_reason) == (
+            b.id, b.title, b.body, b.state, b.reach, b.status_reason)
+
+
+def test_admin_shows_reach_read_only():
+    """Editing reach in the admin would skip the history row and the event."""
+    from django.contrib import admin
+
+    from stapel_posts.models import Post as PostModel
+
+    post_admin = admin.site._registry[PostModel]
+    assert "reach" in post_admin.readonly_fields and "reach" in post_admin.list_display
+    assert "reach" in post_admin.list_filter

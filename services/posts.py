@@ -715,7 +715,8 @@ def set_reach(request, post_id, *, reach: str) -> PostStateChange | None:
     """Change who reads a post of a ``read: post`` kind: ``scope`` or
     ``author``. Who may is the kind's ``reach_change``. One history row
     (axis ``reach``) and one ``posts.post.reach_changed`` per real change;
-    asking for the current reach is a no-op (``None``)."""
+    asking for the current effective reach is a no-op (``None``; an
+    unstamped row is stamped silently)."""
     actor = require_writer(request)
     reach = str(reach or "").strip()
     with mutate_and_emit() as emit:
@@ -724,12 +725,18 @@ def set_reach(request, post_id, *, reach: str) -> PostStateChange | None:
             raise PostsError(400, ERR_400_REACH_NOT_ALLOWED)
         if reach not in REACHES:
             raise PostsError(400, ERR_400_REACH_INVALID, {"reach": reach[:16]})
-        if not may_change_reach(request, post, kind):
+        if not may_change_reach(request, post, kind, reach):
             raise forbidden()
-        if post.reach == reach:
+        if effective_reach(post, kind) == reach:
+            if post.reach != reach:
+                # An unstamped row already reads as this value: stamp it,
+                # nobody's access changes, so no history and no event.
+                post.reach = reach
+                post.save(update_fields=["reach"])
             return None
         change = PostStateChange.objects.create(
-            post=post, axis=HistoryAxis.REACH, from_state=post.reach, to_state=reach, actor_id=actor,
+            post=post, axis=HistoryAxis.REACH, from_state=effective_reach(post, kind), to_state=reach,
+            actor_id=actor,
         )
         post.reach = reach
         post.save(update_fields=["reach", "updated_at"])

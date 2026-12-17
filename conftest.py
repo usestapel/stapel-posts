@@ -121,7 +121,8 @@ def _clear_cache():
 
 @pytest.fixture
 def captured_events():
-    """Collect posts emits delivered in-process."""
+    """Collect every posts emit (each name in ``schemas/emits/``) delivered
+    in-process."""
     from stapel_core.comm import action_registry, subscribe_action
 
     collected = []
@@ -129,9 +130,9 @@ def captured_events():
     def _handler(event):
         collected.append(event)
 
-    names = ["posts.post.created", "posts.post.deleted", "posts.post.state_changed",
-             "posts.post.status_changed", "posts.post.published", "posts.post.assigned",
-             "posts.post.reach_changed"]
+    from stapel_posts.tests.helpers import emitted_event_names
+
+    names = emitted_event_names()
     for name in names:
         subscribe_action(name, _handler)
     try:

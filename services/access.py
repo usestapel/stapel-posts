@@ -158,19 +158,30 @@ def effective_reach(post, kind: Kind) -> str:
     return REACH_AUTHOR if kind.read == READ_AUTHOR else REACH_SCOPE
 
 
-def may_change_reach(request, post, kind: Kind) -> bool:
+def may_change_reach(request, post, kind: Kind, to: str | None = None) -> bool:
     """Exactly what :func:`~stapel_posts.services.posts.set_reach` admits from
-    the caller on ``post`` now (``PostResponse.reach_editable``)."""
+    the caller on ``post`` now, to ``to`` (default: the other value than the
+    effective one; ``PostResponse.reach_editable``). The caller must stay a
+    reader after the change: narrowing to ``author`` is for the author and
+    the processing side only, so a change never locks out the one who made
+    it (E001 holds a ``reach_change`` capability to the processing side)."""
     if kind.read != READ_POST or post.status == ContentStatus.DELETED or not may_act(request):
         return False
+    if to is None:
+        to = REACH_SCOPE if effective_reach(post, kind) == REACH_AUTHOR else REACH_AUTHOR
     viewer = viewer_id(request)
+    is_author = viewer == str(post.author_id)
+    admitted = False
     for actor in kind.reach_change:
         if actor == ACTOR_AUTHOR:
-            if viewer == str(post.author_id):
-                return True
-        elif holds(request, post.scope_key, actor[len(ACTOR_CAPABILITY_PREFIX):]):
-            return True
-    return False
+            admitted = is_author
+        else:
+            admitted = holds(request, post.scope_key, actor[len(ACTOR_CAPABILITY_PREFIX):])
+        if admitted:
+            break
+    if not admitted:
+        return False
+    return to != REACH_AUTHOR or is_author or is_processing_side(request, post.scope_key, kind)
 
 
 def bypasses_audience(request, scope_key: str, kind: Kind) -> bool:

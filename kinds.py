@@ -123,9 +123,12 @@ class Lifecycle:
 
     def assign_move(self, state: str) -> str:
         """The state assigning someone in ``state`` moves the post to; ``""``
-        for none."""
+        for none. Never out of a finished state and only along a declared
+        transition, whatever the setting says (E002 reports such entries)."""
         target = str(self.assign_moves.get(state) or "")
-        return target if target != state else ""
+        if not target or target == state or self.is_finished(state) or not self.rules_to(state, target):
+            return ""
+        return target
 
     def rules(self, from_state: str) -> list[Rule]:
         return list(self.transitions.get(from_state) or [])

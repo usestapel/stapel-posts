@@ -6,14 +6,16 @@
   stapel-chat). Every key asked is answered; a deleted, unpublished or
   unknown post is ``gone``. ``scope_key`` makes a post of another scope
   ``gone``; ``viewer_id`` one that user may not read (the read rule of
-  ``posts/<id>/``). Without ``viewer_id`` there is no reader to ask, so a
-  post only its author and the processing side read (effective reach
-  ``author``: a ``read: "author"`` kind, or a private post of a
-  ``read: "post"`` kind) is ``gone``. A read check that cannot find out
-  fails the call.
+  ``posts/<id>/``). Without ``viewer_id`` there is no reader to ask, so
+  only a post the whole scope reads gets its card: effective reach
+  ``scope`` and no audience. A private post (effective reach ``author``) or
+  an addressed one is ``gone``. A read check that cannot find out fails the
+  call.
 - ``posts.moderation_content`` — what a moderator reads about a post
   (``{post_id}`` or a bare ``target_key``). Raises ``LookupError`` for an
   absent post, the contract of the ``*.moderation_content`` family.
+  Service-only: it answers any post's content with no read check, for the
+  moderation module's reviewers; a host never proxies it to a user.
 """
 import json
 from pathlib import Path
@@ -35,8 +37,9 @@ _NOBODY = object()
 def _card_visible(post, scope_key, viewer_request) -> bool:
     """Whether a card for ``post`` may be shown. ``scope_key`` is ``None``
     when the call did not send it: then any scope. Without a viewer
-    (``None``) only a post the whole scope may read is shown — fail-closed,
-    so a caller that forgets ``viewer_id`` cannot reveal a private post. A
+    (``None``) only a post the whole scope may read is shown — effective
+    reach ``scope`` and no audience — so a caller that forgets ``viewer_id``
+    reveals neither a private nor an addressed post. A
     read check that could not find out raises: the call fails, it does not
     guess."""
     from .kinds import UnknownKind, get_kind
@@ -54,7 +57,7 @@ def _card_visible(post, scope_key, viewer_request) -> bool:
     except UnknownKind:
         return False
     if viewer_request is None:
-        return effective_reach(post, kind) == REACH_SCOPE
+        return effective_reach(post, kind) == REACH_SCOPE and not post.audience
     return can_see(viewer_request, post, kind)
 
 

@@ -14,7 +14,8 @@
     "change_id",
     "assignee_id",
     "via",
-    "assignment_id"
+    "assignment_id",
+    "reach"
   ],
   "properties": {
     "post_id": {
@@ -57,6 +58,14 @@
         "null"
       ],
       "description": "The assignment that made the move (via assign); null for a transition."
+    },
+    "reach": {
+      "type": "string",
+      "enum": [
+        "scope",
+        "author"
+      ],
+      "description": "Who reads the post now: the whole scope, or the author and the processing side (the effective value). A subscriber that turns this fact into notices filters the recipients through readers_among."
     }
   },
   "additionalProperties": false

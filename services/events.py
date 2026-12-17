@@ -25,14 +25,23 @@ VIA_TRANSITION = "transition"
 VIA_ASSIGN = "assign"
 
 
+def _reach(post) -> str:
+    """Who reads ``post`` now, ``scope`` or ``author``: the effective value;
+    ``author`` for a kind no longer registered (nobody reads it)."""
+    from ..kinds import UnknownKind, get_kind
+    from .access import REACH_AUTHOR, effective_reach
+
+    try:
+        return effective_reach(post, get_kind(post.kind))
+    except UnknownKind:
+        return REACH_AUTHOR
+
+
 def post_created_payload(post, reach: str | None = None) -> dict:
     """``reach``: who reads it, ``scope`` or ``author`` (the effective
     value); worked out from the post's kind when not given."""
     if reach is None:
-        from ..kinds import get_kind
-        from .access import effective_reach
-
-        reach = effective_reach(post, get_kind(post.kind))
+        reach = _reach(post)
     return {
         "post_id": str(post.pk),
         "scope_key": post.scope_key,
@@ -71,6 +80,7 @@ def state_changed_payload(post, change, *, via: str = VIA_TRANSITION, assignment
         "assignee_id": post.assignee_id,
         "via": via,
         "assignment_id": str(assignment_id) if assignment_id is not None else None,
+        "reach": _reach(post),
     }
 
 
@@ -98,11 +108,14 @@ def status_changed_payload(post, change) -> dict:
         "to_status": change.to_state,
         "actor_id": change.actor_id,
         "change_id": str(change.pk),
+        "reach": _reach(post),
     }
 
 
 def published_payload(post, actor_id: str, *, first: bool) -> dict:
-    """``first``: the post's first publication (republishing is not)."""
+    """``first``: the post's first publication (republishing is not).
+    ``reach``: the effective value; ``author`` means the scope may not read
+    it, so a subscriber that fans out filters through ``readers_among``."""
     return {
         "post_id": str(post.pk),
         "scope_key": post.scope_key,
@@ -114,6 +127,7 @@ def published_payload(post, actor_id: str, *, first: bool) -> dict:
         "audience": list(post.audience or []),
         "published_at": post.published_at.isoformat() if post.published_at else "",
         "first": bool(first),
+        "reach": _reach(post),
     }
 
 

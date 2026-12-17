@@ -110,6 +110,42 @@ class TestFinished:
         assert any("assign_moves to unknown state 'limbo'" in m for m in messages)
         assert any("assign_moves self-loop on 'accepted'" in m for m in messages)
 
+    @pytest.mark.parametrize("moves, problem", [
+        ({"closed": "in_progress"}, "assign_moves from 'closed', a finished or terminal state"),
+        ({"archived": "new"}, "assign_moves from 'archived', a finished or terminal state"),
+        ({"new": "archived"}, "assign_moves 'new' -> 'archived' is not a declared transition"),
+        ({"new": "rejected"}, "assign_moves 'new' -> 'rejected': every transition there requires a note"),
+        ({"new": "accepted", "accepted": "in_progress"},
+         "assign_moves chain 'new' -> 'accepted' -> 'in_progress'"),
+    ])
+    def test_unsafe_assign_moves_are_refused(self, desk, settings, moves, problem):
+        bad = {**LIFECYCLE, "assign_moves": moves}
+        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "LIFECYCLES": {"request": bad}}
+        messages = [f.msg for f in check_lifecycles(None) if f.id == "stapel_posts.E002"]
+        assert any(problem in m for m in messages), messages
+        # Nothing else is wrong with the lifecycle: every finding is about the entry.
+        assert all("assign_moves" in m for m in messages), messages
+
+    def test_safe_assign_moves_pass(self, desk, settings):
+        # The inversion of the cases above: a declared, unchained move from
+        # live states, with a rule that takes no required note.
+        good = {**LIFECYCLE, "assign_moves": {"new": "accepted", "in_progress": "closed"}}
+        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "LIFECYCLES": {"request": good}}
+        assert [f.msg for f in check_lifecycles(None) if f.id == "stapel_posts.E002"] == []
+
+    def test_assign_never_moves_out_of_a_finished_state_at_runtime(self, desk, client_for, settings):
+        """Even when the setting slips past E002 (checks not run), an
+        assignment in a finished state or along an undeclared move leaves
+        the state alone."""
+        bad = {**LIFECYCLE, "assign_moves": {"closed": "in_progress", "accepted": "rejected"}}
+        settings.STAPEL_POSTS = {**settings.STAPEL_POSTS, "LIFECYCLES": {"request": bad}}
+        client = client_for(desk.agent)
+        for state in ("closed", "accepted"):
+            post = _request(desk, state)
+            r = client.post(f"{V1}/posts/{post.pk}/assign/", {"assignee_id": str(desk.helper.pk)}, format="json")
+            assert r.status_code == 200 and r.json()["state"]["name"] == state
+            assert not PostStateChange.objects.filter(post=post, axis=HistoryAxis.STATE).exists()
+
 
 class TestAssignMoves:
     def test_assign_moves_state_once(self, desk, client_for, captured_events, monkeypatch,

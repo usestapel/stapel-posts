@@ -77,12 +77,19 @@ def _category(kind, key: str) -> CategoryDTO | None:
 
 
 class PostPresenter:
-    """Posts -> PostDTOs for one request's viewer."""
+    """Posts -> PostDTOs for one request's viewer.
 
-    def present(self, post, request) -> PostDTO:
-        return self.present_many([post], request)[0]
+    ``actions=False`` (keyword, per call) skips every offered action:
+    ``transitions`` and ``statuses`` come back empty and ``editable``,
+    ``deletable``, ``assignable`` and ``reach_editable`` false, and none of
+    their capability checks runs. For a host that projects the post into a
+    shape without them; the views always present with actions.
+    """
 
-    def present_many(self, posts, request) -> list[PostDTO]:
+    def present(self, post, request, *, actions: bool = True) -> PostDTO:
+        return self.present_many([post], request, actions=actions)[0]
+
+    def present_many(self, posts, request, *, actions: bool = True) -> list[PostDTO]:
         from django.utils import timezone
 
         from .kinds import UnknownKind, get_kind
@@ -120,10 +127,7 @@ class PostPresenter:
             except UnknownKind:
                 pass
         extras = read_extra(posts, request, kinds)
-        editorial = [p for p in posts if p.kind in kinds and (
-            (viewer is not None and viewer == str(p.author_id))
-            or is_publisher(request, p.scope_key, kinds[p.kind]))]
-        last_moves = last_status_moves(editorial)
+        last_moves = last_status_moves([p for p in posts if p.kind in kinds])
         now = timezone.now()
         cards = author_cards([p.author_id for p in posts] + [p.assignee_id for p in posts if p.assignee_id])
         images = image_objects(ref for p in posts for ref in (p.images or []))
@@ -135,10 +139,26 @@ class PostPresenter:
             lc = kind.lifecycle
             last = last_moves.get(post.pk)
             is_author = viewer is not None and viewer == str(post.author_id)
-            moderator = may_moderate(request, post.scope_key, kind)
-            editor = moderator or is_publisher(request, post.scope_key, kind)
+            # The reason for a status reaches the author and the kind's
+            # publishers only; asked only when there is a reason to show.
+            reason = status_reason(post, last)
+            if reason and not (is_author or is_publisher(request, post.scope_key, kind)):
+                reason = None
             live = post.status == ContentStatus.PUBLISHED
-            moves = offered_moves(request, post, kind)
+            if actions:
+                editor = may_moderate(request, post.scope_key, kind) or is_publisher(request, post.scope_key, kind)
+                moves = offered_moves(request, post, kind)
+                editable = acts and post.status in EDITABLE_STATUSES and (
+                    (is_author and author_may_edit(
+                        post, kind, publishes_own=may_publish_own(request, post.scope_key, kind)))
+                    or editor)
+                deletable = may_delete(request, post, kind)
+                assignable = may_assign_post(request, post, kind)
+                statuses = allowed_statuses(request, post, kind)
+                reach_editable = may_change_reach(request, post, kind)
+            else:
+                moves, statuses = [], []
+                editable = deletable = assignable = reach_editable = False
             out.append(PostDTO(
                 id=post.pk,
                 kind=post.kind,
@@ -156,11 +176,8 @@ class PostPresenter:
                 overdue=is_overdue(post, kind, now),
                 created_at=post.created_at,
                 edited_at=post.edited_at,
-                editable=acts and post.status in EDITABLE_STATUSES and (
-                    (is_author and author_may_edit(
-                        post, kind, publishes_own=may_publish_own(request, post.scope_key, kind)))
-                    or editor),
-                deletable=may_delete(request, post, kind),
+                editable=editable,
+                deletable=deletable,
                 discussable=live and kind.discussion,
                 transitions=[_transition(lc, to, note) for to, note in moves],
                 category=_category(kind, post.category),
@@ -172,15 +189,15 @@ class PostPresenter:
                 scope_seq=post.scope_seq,
                 assignee_id=post.assignee_id,
                 assignee=_card(cards, post.assignee_id) if post.assignee_id else None,
-                assignable=may_assign_post(request, post, kind),
+                assignable=assignable,
                 updated_at=post.updated_at,
-                statuses=allowed_statuses(request, post, kind),
+                statuses=statuses,
                 attention=attention_bucket(post, kind, now),
-                status_reason=status_reason(post, last),
-                status_note=(last.note if status_reason(post, last) else ""),
+                status_reason=reason,
+                status_note=(last.note if reason else ""),
                 extra=extras.get(post.pk),
                 reach=effective_reach(post, kind),
-                reach_editable=may_change_reach(request, post, kind),
+                reach_editable=reach_editable,
             ))
         return out
 

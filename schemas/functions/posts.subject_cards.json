@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "posts.subject_cards",
-  "description": "Cards for chat rooms about posts. {\"keys\": [post_id, ...], \"scope_key\"?: str, \"viewer_id\"?: str} -> {\"cards\": {key: {id, gone, kind?, title?, body_preview?, cover?, author_id?, state?}}}. Every key asked is answered; a deleted, blocked, unpublished or unknown post is {id, gone: true}. With scope_key a post of another scope is gone; with viewer_id a post that user may not read (scope membership, the post's reach, the audience; an unknown or inactive account reads nothing) is gone. Without viewer_id a post only its author and the processing side may read (effective reach author) is gone (fail-closed). A read check that cannot find out fails the call.",
+  "description": "Cards for chat rooms about posts. {\"keys\": [post_id, ...], \"scope_key\"?: str, \"viewer_id\"?: str} -> {\"cards\": {key: {id, gone, kind?, title?, body_preview?, cover?, author_id?, state?}}}. Every key asked is answered; a deleted, blocked, unpublished or unknown post is {id, gone: true}. With scope_key a post of another scope is gone; with viewer_id a post that user may not read (scope membership, the post's reach, the audience; an unknown or inactive account reads nothing) is gone. Without viewer_id only a post the whole scope reads gets its card (effective reach scope and no audience); a private or an addressed post is gone (fail-closed). A read check that cannot find out fails the call.",
   "type": "object",
   "required": ["keys"],
   "properties": {
