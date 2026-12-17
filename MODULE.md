@@ -402,6 +402,8 @@ unchanged, then switch the kind (and stamp its existing rows, see
 "Per-post reach") in a later deploy, or introduce the policy under a new
 kind name that old pods do not serve.
 
+Hosts whose KINDS come from shared runtime configuration (environment, config map, database) must not let any pre-0.4.0 process load a configuration containing `read: "post"`; either switch the kind only after every process runs 0.4.0 or later, or introduce it under a new kind name, which older processes do not know and therefore neither list nor read.
+
 ## Upgrading to 0.3.0 (media claims)
 
 0.2.x never claimed post photos, so the CDN reaped every one 48 h after

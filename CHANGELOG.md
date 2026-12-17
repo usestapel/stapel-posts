@@ -4,7 +4,7 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-17
 
 Per-post reach, finished states, assign moves. Ships as **0.4.0** (pre-1.0
 minor = breaking): consumers pinned `>=0.3.0,<0.4` move the ceiling on
@@ -40,6 +40,7 @@ purpose, after reading the list below.
 - **E001 / E002 refuse more settings** (see Checks): a deployment whose
   `KINDS` / `LIFECYCLES` passed 0.3.0 still passes unless it uses the new
   keys.
+- **Upgrade note (shared configuration).** Hosts whose KINDS come from shared runtime configuration (environment, config map, database) must not let any pre-0.4.0 process load a configuration containing `read: "post"`; either switch the kind only after every process runs 0.4.0 or later, or introduce it under a new kind name, which older processes do not know and therefore neither list nor read.
 
 ### Added
 
