@@ -16,8 +16,9 @@ answers and hosts pinned `<0.5` move the ceiling.
    0.31.0 or later; tested with 0.36.2, 0.37.0 and 0.37.1). In one process it is
    there; over http it needs a route like the one of `cdn.describe_many`. While it
    is missing or does not answer, adding an image is refused with 503. So raise a
-   stapel-cdn before 0.31.0 first. `manage.py check` says when it is missing
-   (`stapel_posts.W006`; not over a bus).
+   stapel-cdn before 0.31.0 first. `manage.py check` says when it is neither
+   registered nor routed (`stapel_posts.W006`). It does not see the version of a
+   stapel-cdn behind an http route, or whether it answers, nor anything over a bus.
    - **A host without a stapel-cdn changes nothing.** Posts takes a host for one
      when `cdn.ownership`, `cdn.describe` and `cdn.describe_many` are neither
      registered in the process nor matched by `STAPEL_COMM["FUNCTION_ROUTES"]`.
@@ -28,7 +29,9 @@ answers and hosts pinned `<0.5` move the ceiling.
    with images the post does not hold yet:
    - `403 error.403.posts_image_not_owned`: the file has to be uploaded by the
      account that makes the request, also when an editor adds it to somebody
-     else's post. Upload it again and send the new ref. With
+     else's post. Upload it again from that account and send the ref of the answer.
+     After an account merge the files of the merged account are accepted once
+     stapel-cdn has handled `user.merged`. With
      `DEDUP_SCOPE = "global"` in stapel-cdn before 0.37 (the default is `"owner"`)
      equal files have one uploader, the first one, and uploading again does not
      change that: set `"owner"` first. A picture that a service imported and
