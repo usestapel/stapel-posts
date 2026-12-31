@@ -1,12 +1,13 @@
 # Errors — English
 
-`79` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
+`83` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.en.json`.
 
 | Code | Status | Params | Remediation | Text |
 |---|---|---|---|---|
 | `error.400.bad_request` | 400 | — | `fix_input` | Bad request |
 | `error.400.captcha_invalid` | 400 | — | `retry` | Captcha verification failed. Please try again. |
 | `error.400.captcha_required` | 400 | — | `retry` | Captcha token is required. |
+| `error.400.expected_account_invalid` | 400 | — | `bug` | The expected account is not a valid account id |
 | `error.400.expected_list` | 400 | — | `fix_input` | Expected a list of items |
 | `error.400.field.blank` | 400 | `field` | `fix_input` | {field} may not be blank |
 | `error.400.field.does_not_exist` | 400 | `field` | `fix_input` | {field} does not exist |
@@ -52,6 +53,7 @@
 | `error.403.forbidden` | 403 | — | `retry` | You do not have permission to perform this action |
 | `error.403.network_blocked` | 403 | — | `contact_support` | Requests from this network are not allowed |
 | `error.403.posts_forbidden` | 403 | — | `retry` | You may not do this here |
+| `error.403.posts_image_not_owned` | 403 | — | `retry` | Attach files you uploaded yourself |
 | `error.403.posts_write_requires_account` | 403 | — | `reauthenticate` | Sign in to post |
 | `error.403.verification_enrollment_required` | 403 | — | `verify` | Verification factor enrollment required |
 | `error.403.verification_required` | 403 | — | `verify` | Additional verification required |
@@ -62,6 +64,7 @@
 | `error.405.method_not_allowed` | 405 | — | `retry` | Method not allowed |
 | `error.406.not_acceptable` | 406 | — | `retry` | Not acceptable |
 | `error.408.request_timeout` | 408 | — | `retry` | Request timeout |
+| `error.409.account_mismatch` | 409 | — | `reauthenticate` | This request was made for an account that is not signed in here |
 | `error.409.conflict` | 409 | — | `fix_input` | Resource already exists |
 | `error.409.posts_client_key_reused` | 409 | — | `fix_input` | This request key was already used elsewhere; send a new one |
 | `error.409.posts_not_assignable` | 409 | — | `fix_input` | Only a published post can be assigned |
@@ -83,3 +86,4 @@
 | `error.503.posts_assignees_unavailable` | 503 | — | `contact_support` | The list of people who can be assigned is not available here |
 | `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Recipients cannot be checked right now; try again shortly |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | Discussion is temporarily unavailable; try again shortly |
+| `error.503.posts_image_unavailable` | 503 | — | `wait_and_retry` | Files cannot be checked right now; try again shortly |

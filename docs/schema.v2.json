@@ -316,6 +316,7 @@
             "description": "Forbidden",
             "x-stapel-errors": [
               "error.403.posts_forbidden",
+              "error.403.posts_image_not_owned",
               "error.403.posts_write_requires_account"
             ]
           },
@@ -355,7 +356,8 @@
             },
             "description": "Service Unavailable",
             "x-stapel-errors": [
-              "error.503.posts_audience_unavailable"
+              "error.503.posts_audience_unavailable",
+              "error.503.posts_image_unavailable"
             ]
           }
         },
@@ -520,6 +522,7 @@
             "description": "Forbidden",
             "x-stapel-errors": [
               "error.403.posts_forbidden",
+              "error.403.posts_image_not_owned",
               "error.403.posts_write_requires_account"
             ]
           },
@@ -559,7 +562,8 @@
             },
             "description": "Service Unavailable",
             "x-stapel-errors": [
-              "error.503.posts_audience_unavailable"
+              "error.503.posts_audience_unavailable",
+              "error.503.posts_image_unavailable"
             ]
           }
         },
@@ -1888,6 +1892,7 @@
           },
           "bytes": {
             "type": "integer",
+            "format": "int64",
             "nullable": true
           },
           "width": {

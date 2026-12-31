@@ -1058,6 +1058,7 @@
           },
           "bytes": {
             "type": "integer",
+            "format": "int64",
             "nullable": true
           },
           "width": {

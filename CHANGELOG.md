@@ -4,6 +4,84 @@ All notable changes to stapel-posts are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0 semver: **minor = breaking**, patch = compatible.
 
+## [0.5.0] - 2026-12-31
+
+**An account adds its own files to a post.** Reading a post is as in 0.4.0. No
+migration, no new setting. A minor, because a client has to handle two new
+answers and hosts pinned `<0.5` move the ceiling.
+
+### Upgrade
+
+1. **With a stapel-cdn, posts has to reach its `cdn.ownership`** (stapel-cdn
+   0.31.0 or later; tested with 0.36.2, 0.37.0 and 0.37.1). In one process it is
+   there; over http it needs a route like the one of `cdn.describe_many`. While it
+   is missing or does not answer, adding an image is refused with 503. So raise a
+   stapel-cdn before 0.31.0 first. `manage.py check` says when it is missing
+   (`stapel_posts.W006`; not over a bus).
+   - **A host without a stapel-cdn changes nothing.** Posts takes a host for one
+     when `cdn.ownership`, `cdn.describe` and `cdn.describe_many` are neither
+     registered in the process nor matched by `STAPEL_COMM["FUNCTION_ROUTES"]`.
+   - **Over a bus (`nats`) or a custom transport** posts cannot see whether there
+     is a stapel-cdn and takes it that there is one. Such a host without a
+     stapel-cdn sets `MEDIA_FUNCTION = ""`.
+2. **A client has to handle two answers to `POST posts/` and `PATCH posts/<id>/`**
+   with images the post does not hold yet:
+   - `403 error.403.posts_image_not_owned`: the file has to be uploaded by the
+     account that makes the request, also when an editor adds it to somebody
+     else's post. Upload it again and send the new ref. With
+     `DEDUP_SCOPE = "global"` in stapel-cdn before 0.37 (the default is `"owner"`)
+     equal files have one uploader, the first one, and uploading again does not
+     change that: set `"owner"` first. A picture that a service imported and
+     nobody uploaded gets this answer with stapel-cdn 0.36.2 and may be added with 0.37.
+   - `503 error.503.posts_image_unavailable`: the CDN does not answer. Nothing was
+     stored; the same request, `client_key` included, can be repeated.
+3. **Server-side code that calls `services.posts.create_post` or `update_post`**
+   is asked about like a request, for the account of the request it passes. An
+   import that answers for its refs itself passes `images_vouched=True`; nothing is
+   asked then. Rows written through the model (admin, scripts, `create_hook`) are
+   not asked about: there the host answers for the refs.
+4. Clients generated from the schema: the `bytes` of an image is `int64`.
+5. **With stapel-cdn 0.37 the two TTLs stay as the Upgrade of stapel-cdn 0.37.0 says**
+   (`RELEASED_TTL_HOURS`, `UNCLAIMED_TTL_HOURS`). When its conditions for restoring them
+   are met, run `manage.py cdn_claims_sync` before you restore them: it sends the claims
+   of all stored rows again.
+
+### Added
+
+- `create_post(..., images_vouched=False)`, `update_post(..., images_vouched=False)`.
+- `checks.W006`.
+
+### Changed
+
+- An edit asks only about refs the post does not hold. Keeping, reordering and
+  dropping the others works for everybody who may edit, also while the CDN is
+  silent. A ref that was dropped is a new one when it comes back. The question is
+  asked while the post is not locked; when the post changed meanwhile, the edit
+  asks at most once more, about the other refs of the request.
+- A file without an uploader may be added when the CDN says that it is
+  shared (`shared` in `cdn.ownership`, stapel-cdn 0.37).
+
+### Known limits
+
+- **With stapel-cdn 0.37 a private file (a document, a voice recording) has no link in
+  a post**, for its uploader neither: `url` `null`, `variants` empty,
+  `meta_reason: "not_authorized"`. The exception is a host whose
+  `STAPEL_CDN["PRIVATE_URL_AUDIENCE"]` is `"any"`. With 0.36.2 every reader of the post
+  gets the link. 0.4.0 does the same with either version.
+- A file that several people uploaded is shown as the oldest copy, so the file name in
+  its address may be the one another uploader gave.
+- The images of a page are described in one call, and stapel-cdn refuses a call with more
+  than 50 refs: a page with more different images shows all of them without links, as before.
+- The claims of a post are those of 0.4.0 and name no uploader. stapel-cdn 0.37 therefore
+  keeps an uploaded file whose last claim was a post's and does not delete it by age, also
+  after the TTLs are restored; `cdn_audit_claims` counts such files. 0.36.2 deletes it by
+  age, as before. A picture that a service imported and nobody uploaded is deleted by age after
+  its last claim with either version.
+- The erasure of an account that added a file to somebody else's post: with stapel-cdn
+  0.37 the file stays while the post holds it, without its uploader and its file name.
+  With 0.36.2 that erasure is not completed while the post holds the file, as before.
+- What a host stores from `extra` in its `create_hook` is the host's to check.
+
 ## [0.4.0] - 2026-12-17
 
 Per-post reach, finished states, assign moves. Ships as **0.4.0** (pre-1.0

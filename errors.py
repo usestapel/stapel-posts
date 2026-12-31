@@ -16,10 +16,12 @@ ERR_400_UNKNOWN_KIND = "error.400.posts_unknown_kind"
 ERR_400_NO_LIFECYCLE = "error.400.posts_no_lifecycle"
 ERR_403_WRITE_REQUIRES_ACCOUNT = "error.403.posts_write_requires_account"
 ERR_403_FORBIDDEN = "error.403.posts_forbidden"
+ERR_403_IMAGE_NOT_OWNED = "error.403.posts_image_not_owned"
 ERR_404_POST_NOT_FOUND = "error.404.posts_post_not_found"
 ERR_409_TRANSITION_NOT_ALLOWED = "error.409.posts_transition_not_allowed"
 ERR_409_NOT_EDITABLE = "error.409.posts_not_editable"
 ERR_503_DISCUSSION_UNAVAILABLE = "error.503.posts_discussion_unavailable"
+ERR_503_IMAGE_UNAVAILABLE = "error.503.posts_image_unavailable"
 ERR_400_CATEGORY_REQUIRED = "error.400.posts_category_required"
 ERR_400_CATEGORY_UNKNOWN = "error.400.posts_category_unknown"
 ERR_400_AUDIENCE_NOT_ALLOWED = "error.400.posts_audience_not_allowed"
@@ -53,10 +55,12 @@ STAPEL_POSTS_ERRORS = {
     ERR_400_NO_LIFECYCLE: "This kind of post has no status to change",
     ERR_403_WRITE_REQUIRES_ACCOUNT: "Sign in to post",
     ERR_403_FORBIDDEN: "You may not do this here",
+    ERR_403_IMAGE_NOT_OWNED: "Attach files you uploaded yourself",
     ERR_404_POST_NOT_FOUND: "Post not found",
     ERR_409_TRANSITION_NOT_ALLOWED: "The status cannot change from {from_state} to {to_state}",
     ERR_409_NOT_EDITABLE: "This post can no longer be edited",
     ERR_503_DISCUSSION_UNAVAILABLE: "Discussion is temporarily unavailable; try again shortly",
+    ERR_503_IMAGE_UNAVAILABLE: "Files cannot be checked right now; try again shortly",
     ERR_400_CATEGORY_REQUIRED: "Choose a category",
     ERR_400_CATEGORY_UNKNOWN: "Unknown category {category}",
     ERR_400_AUDIENCE_NOT_ALLOWED: "This kind of post cannot be addressed to a group",
@@ -83,6 +87,7 @@ STAPEL_POSTS_ERRORS = {
 STAPEL_POSTS_REMEDIATION = {
     ERR_403_WRITE_REQUIRES_ACCOUNT: "reauthenticate",
     ERR_503_DISCUSSION_UNAVAILABLE: "wait_and_retry",
+    ERR_503_IMAGE_UNAVAILABLE: "wait_and_retry",
     ERR_503_AUDIENCE_UNAVAILABLE: "wait_and_retry",
     ERR_503_ASSIGNEE_UNVERIFIABLE: "wait_and_retry",
     ERR_503_ASSIGNEES_UNAVAILABLE: "contact_support",

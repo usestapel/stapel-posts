@@ -22,6 +22,7 @@
   "error.400.posts_too_many_images": "Una publicación admite como máximo {max} imágenes",
   "error.400.posts_unknown_kind": "Tipo de publicación desconocido",
   "error.403.posts_forbidden": "No puedes hacer esto aquí",
+  "error.403.posts_image_not_owned": "Adjunta archivos que hayas subido tú",
   "error.403.posts_write_requires_account": "Inicia sesión para publicar",
   "error.404.posts_post_not_found": "Publicación no encontrada",
   "error.409.posts_client_key_reused": "Esta clave de solicitud ya se usó en otro lugar; envía una nueva",
@@ -33,5 +34,6 @@
   "error.503.posts_assignee_unverifiable": "Ahora no se puede comprobar el responsable; inténtalo en breve",
   "error.503.posts_assignees_unavailable": "La lista de personas asignables no está disponible aquí",
   "error.503.posts_audience_unavailable": "Ahora no se pueden comprobar los destinatarios; inténtalo en breve",
-  "error.503.posts_discussion_unavailable": "El debate no está disponible por el momento; inténtalo de nuevo en breve"
+  "error.503.posts_discussion_unavailable": "El debate no está disponible por el momento; inténtalo de nuevo en breve",
+  "error.503.posts_image_unavailable": "Ahora no se pueden comprobar los archivos; inténtalo en breve"
 }

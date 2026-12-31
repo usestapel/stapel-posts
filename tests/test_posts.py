@@ -6,7 +6,8 @@ from stapel_posts.models import ContentStatus, Post
 from .factories import make_post
 from .helpers import V1, ids, key
 
-pytestmark = pytest.mark.django_db
+#: These refs name no upload: a host without a CDN stores them unasked.
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("without_cdn")]
 
 NEWS = {"write_capability": "posts.news.write", "moderate_capability": "posts.moderate",
         "title": "required"}

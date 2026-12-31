@@ -44,7 +44,7 @@ from ..errors import (
 from .. import hooks
 from ..kinds import REACHES, Kind, UnknownKind, get_kind, kind_names
 from ..models import IMAGE_REF_MAX_LENGTH, ContentStatus, HistoryAxis, Post, PostCounter, PostStateChange
-from . import PostsError, audience, events
+from . import PostsError, audience, events, media
 from .access import (
     READ_POST,
     REACH_SCOPE,
@@ -467,12 +467,17 @@ def _clean_extra(kind: Kind, extra) -> dict:
 def create_post(request, *, kind: str, title: str = "", body: str = "", images=None,
                 cover: str = "", category: str = "", audience_keys=None, expires_at=None,
                 important: bool = False, client_key: str = "",
-                status: str = ContentStatus.PUBLISHED, extra=None, reach=None) -> tuple[Post, bool]:
+                status: str = ContentStatus.PUBLISHED, extra=None, reach=None,
+                images_vouched: bool = False) -> tuple[Post, bool]:
     """Create a post; ``(post, created)``. A replayed ``client_key`` returns
     the post it created first, unchanged, emits nothing and runs no hook; a
     key first used in another scope is 409 ``posts_client_key_reused``.
     ``reach`` (``scope`` | ``author``) is for a ``read: post`` kind only;
     absent, the kind's ``reach_default``.
+    The images have to be the acting account's own uploads
+    (``services.media.check_refs``). ``images_vouched`` is for server-side
+    callers such as an import: the caller answers for the refs and
+    nothing is asked. No request can set it.
     ``extra`` goes to the kind's ``create_hook`` inside the transaction and
     is not stored here (``hooks``)."""
     author = require_writer(request)
@@ -503,6 +508,8 @@ def create_post(request, *, kind: str, title: str = "", body: str = "", images=N
     extra = _clean_extra(policy, extra)
     lc = policy.lifecycle
     due_hours = due_hours_for(scope_key, policy) if lc else None
+    if not images_vouched:
+        media.check_refs(refs, actor=author)
     try:
         with mutate_and_emit() as emit:
             post = Post.objects.create(
@@ -584,11 +591,27 @@ def _locked(request, post_id) -> tuple[Post, Kind]:
 _UNSET = object()
 
 
-def update_post(request, post_id, *, title=None, body=None, images=None, cover=None, category=None,
-                audience_keys=None, expires_at=_UNSET, important=None) -> Post:
+def update_post(request, post_id, *, images_vouched: bool = False, **changes) -> Post:
     """Edit content and addressing. Published edits keep ``published_at``
-    and announce nothing (no second notification)."""
+    and announce nothing (no second notification). ``changes``: the keywords
+    of :func:`_write_edit`. Images the post does not hold yet have to be the
+    editor's own uploads; ``images_vouched`` as in :func:`create_post`."""
     actor = require_writer(request)
+    answers: dict | None = None if images_vouched else {}
+    while True:  # at most three passes: the second question covers every ref of the request
+        try:
+            return _write_edit(request, post_id, actor, answers, **changes)
+        except media.NotAsked as missing:
+            # The pass wrote nothing and its rollback let the row go: no
+            # question to the CDN is asked while the post is locked.
+            answers.update(media.answers_for(missing.refs, actor))
+
+
+def _write_edit(request, post_id, actor, answers, *, title=None, body=None, images=None, cover=None,
+                category=None, audience_keys=None, expires_at=_UNSET, important=None) -> Post:
+    """One pass of :func:`update_post` under the row lock. Raises
+    ``media.NotAsked``, before anything is written, when it adds refs that
+    ``answers`` says nothing about; ``answers=None`` checks none."""
     with transaction.atomic():
         post, kind = _locked(request, post_id)
         is_author = actor == str(post.author_id)
@@ -609,6 +632,8 @@ def update_post(request, post_id, *, title=None, body=None, images=None, cover=N
             new_cover = ""
         check_content(kind, new_title, new_body, new_images, new_cover, new_category,
                       complete=post.status != ContentStatus.DRAFT)
+        if images is not None and answers is not None:
+            media.check_refs(new_images, actor=actor, stored=[*(post.images or []), post.cover], answers=answers)
         fields = ["title", "body", "images", "cover", "category", "edited_at", "updated_at"]
         if expires_at is not _UNSET:
             _check_expiry(expires_at)

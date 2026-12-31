@@ -5,6 +5,8 @@ user-merge handler) against the real CDN sweep a TTL plus an hour ahead
 (``stapel_cdn.testing.sweep_survival``). Before 0.3.0 nothing registered
 ``Post.images`` / ``Post.cover``, so every photo was destroyed 48 h after upload.
 """
+from importlib.metadata import version
+
 import pytest
 
 from stapel_posts.models import ContentStatus, Post
@@ -27,6 +29,15 @@ def _create(client, **payload):
     r = client.post(f"{V1}/posts/", payload, format="json")
     assert r.status_code == 201, r.content
     return r.json()["id"]
+
+
+def _assert_released(media, ref):
+    """No claim is left. stapel-cdn 0.37 keeps such a file, before it is deleted by age."""
+    row = media.resolve(ref)
+    if tuple(int(p) for p in version("stapel-cdn").split(".")[:2]) >= (0, 37):
+        assert row is not None and row.refs == [], row
+    else:
+        assert row is None, row.refs
 
 
 def _holders(ref):
@@ -105,7 +116,7 @@ def test_news_post_media_survives_sweep(kinds, chairman, client_for):  # noqa: F
         # deleting releases both
         assert client.delete(f"{V1}/posts/{post_id}/").status_code == 204
         media.assert_reaped(first)
-        assert media.resolve(second) is None
+        _assert_released(media, second)
 
 
 def test_appeal_media_survives_sweep_and_a_replaced_photo_is_released(appeals, user, processor, client_for):  # noqa: F811
@@ -138,7 +149,7 @@ def test_appeal_media_survives_sweep_and_a_replaced_photo_is_released(appeals, u
 
         assert client.delete(f"{V1}/posts/{post_id}/").status_code == 204
         media.assert_reaped(new)
-        assert media.resolve(kept) is None
+        _assert_released(media, kept)
 
 
 def test_author_merge_keeps_the_claim(kinds, user, other_user, client_for):  # noqa: F811

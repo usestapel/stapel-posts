@@ -10,7 +10,8 @@ from stapel_posts.models import ContentStatus, Post, PostStateChange
 from .factories import make_post
 from .helpers import V1, key
 
-pytestmark = pytest.mark.django_db
+#: These refs name no upload: a host without a CDN stores them unasked.
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("without_cdn")]
 
 
 class TestDiscussion:

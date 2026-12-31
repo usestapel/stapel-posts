@@ -374,6 +374,7 @@ rows reach every reader of the post.
 | Function (provides) | `posts.subject_cards` | `{keys, scope_key?, viewer_id?}` → `{cards: {key: {id, gone, kind, title, body_preview, cover, author_id, state}}}` (see Discussion) | `schemas/functions/` |
 | Function (provides) | `posts.moderation_content` | `{post_id}` / `{target_key}` → `{author_id, title, text, media, kind, scope_key, created_at, url}` | `schemas/functions/` |
 | Function (calls) | `chat.open_subject_room`, `profiles.public_cards`, `cdn.describe_many` | settings above | owners' schemas |
+| Function (calls) | `cdn.ownership` | see *Whose files a post stores* | stapel-cdn's |
 | Function (calls) | `AUDIENCE_RESOLVER`, `AUDIENCE_RECIPIENTS`, `DUE_HOURS_FUNCTION` | host Functions named in settings | — |
 | Notification | `notify_state_change` (per kind) | `post_id, title, from_state, to_state, to_label, note, post_url` | notifications registry |
 | Notification | `notify_important` (per kind) | `post_id, title, category, post_url` | notifications registry |
@@ -404,6 +405,43 @@ kind name that old pods do not serve.
 
 Hosts whose KINDS come from shared runtime configuration (environment, config map, database) must not let any pre-0.4.0 process load a configuration containing `read: "post"`; either switch the kind only after every process runs 0.4.0 or later, or introduce it under a new kind name, which older processes do not know and therefore neither list nor read.
 
+## Whose files a post stores
+
+`services/media.py`, since 0.5.0. A write asks `cdn.ownership` (stapel-cdn >= 0.31.0); a read does not.
+
+| Path | Who answers for the refs |
+|---|---|
+| `POST posts/`, `PATCH posts/<id>/` | the account of the request: a ref the post does not hold yet is stored when that account uploaded it, or when the CDN says it is `shared`. Else 403 `posts_image_not_owned`; no complete answer: 503 `posts_image_unavailable`. Nothing is stored either way |
+| the same, a ref the post holds (`images` or `cover`) | nobody is asked |
+| `create_post` / `update_post` with `images_vouched=True` | the calling code |
+| the model: admin, scripts, a `create_hook` | the host |
+| a host without a CDN (`services.media.cdn_configured()`) | nobody is asked |
+
+- **Claims.** `Post.cdn_claim` is the only claim, as in 0.4.0. It holds every ref and
+  names no uploader (no `owner_id`), whoever added the file. stapel-cdn 0.37 deletes an
+  uploaded file by age only after a claim that names its uploader, so a file whose
+  last claim was a post's is kept; 0.36.2 deletes it by age. A picture that a service imported and nobody
+  uploaded is deleted by age after its last claim with either version.
+- **Release.** A replaced ref, a deleted post and the erasure of the author's account
+  release the claim. The author's own uploads go with their account in stapel-cdn. After
+  the erasure of an editor's account stapel-cdn 0.37 keeps a file that editor added while
+  the post holds it, without its uploader and its file name; it is deleted when the post
+  lets go of it. stapel-cdn 0.36.2 does not complete that erasure while the post holds
+  the file. The post shows a picture as before in both cases.
+- **TTLs.** `RELEASED_TTL_HOURS` and `UNCLAIMED_TTL_HOURS` stay as the Upgrade of
+  stapel-cdn 0.37.0 says; before they are restored, run `cdn_claims_sync`.
+- **Locks.** `update_post` takes the row lock, sees which refs are new, lets the row go
+  and asks; under the next lock it checks that the answers cover the refs that are new
+  then. If not, it asks once more, about all refs of the request that are left.
+- **Links.** A page is described as in 0.4.0: one `cdn.describe_many` with `{refs}`, which names
+  no reader, so public files have their links whatever `cdn.ownership` says. stapel-cdn 0.37
+  answers it without links for private files (`meta_reason: "not_authorized"`), for
+  their uploader too, unless its `PRIVATE_URL_AUDIENCE` is `"any"`; 0.36.2 gives them to
+  every reader. A file that several people uploaded is shown as the oldest copy, with the
+  file name of that one in its address.
+- **Service pool.** A picture that nobody uploaded may be added with stapel-cdn 0.37,
+  which says `shared`. 0.36.2 does not, and the answer is 403.
+
 ## Upgrading to 0.3.0 (media claims)
 
 0.2.x never claimed post photos, so the CDN reaped every one 48 h after
@@ -428,13 +466,16 @@ contract; a test pins it.
 
 `tests/test_cdn_claims.py` runs the real CDN sweep a TTL plus an hour ahead
 (`stapel_cdn.testing.sweep_survival`) over news and appeal posts written
-through HTTP: survives, replaced photo released, deleted post reaped. The
+through HTTP: survives, replaced photo released, deleted post released (before cdn 0.37: reaped). The
 suite installs `stapel_cdn[images]` (test extra; the libvips system library
 too — CI installs `libvips-dev`, since cdn >= 0.34 re-encodes every upload in
 a libvips child process; `test_the_image_stack_is_installed` names a missing
 stack first) and `pyproject.toml` sets
 `cdn_claim_proof = "require"`: a whole run with an unproven claim model is
 red. The contract emission stays {posts + core}.
+
+`tests/test_image_uploader.py` runs against the installed stapel-cdn; run it with
+0.36.2, 0.37.0 and 0.37.1.
 
 ## Contract emission
 

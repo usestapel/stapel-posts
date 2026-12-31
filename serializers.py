@@ -5,6 +5,7 @@ component after its serializer minus the ``Serializer`` suffix
 (``PostResponse``, ``PostPage``, …), and a frontend pair generates its
 client from those names. Every CharField declares a ``max_length``.
 """
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from stapel_core.media.drf import VariantMetaSerializer
 
@@ -16,13 +17,18 @@ from .services.publication import STATUS_REASONS
 IMAGE_META_STATUSES = ("ok", "partial", "missing")
 
 
+@extend_schema_field({"type": "integer", "format": "int64"})
+class ByteSizeField(serializers.IntegerField):
+    """A file size: 64 bits, for clients that generate a type from the schema."""
+
+
 class ImageObjectSerializer(serializers.Serializer):
     """The fleet's one image object (stapel-cdn's describe vocabulary)."""
 
     ref = serializers.CharField(max_length=m.IMAGE_REF_MAX_LENGTH)
     mime = serializers.CharField(max_length=100, allow_null=True)
     ext = serializers.CharField(max_length=16, allow_null=True)
-    bytes = serializers.IntegerField(allow_null=True)
+    bytes = ByteSizeField(allow_null=True)
     width = serializers.IntegerField(allow_null=True)
     height = serializers.IntegerField(allow_null=True)
     aspect = serializers.FloatField(allow_null=True)

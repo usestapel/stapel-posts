@@ -18,7 +18,8 @@ REPO = Path(__file__).resolve().parent.parent
 SCHEMA = json.loads((REPO / "docs" / "schema.json").read_text())
 V1 = "/posts/api/v1"
 
-pytestmark = pytest.mark.django_db
+#: These refs name no upload: a host without a CDN stores them unasked.
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("without_cdn")]
 
 
 def _json_schema(node):

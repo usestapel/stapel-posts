@@ -1,12 +1,13 @@
 # Errors — Español
 
-`79` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
+`83` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.es.json`.
 
 | Código | Estado | Parámetros | Acción | Texto |
 |---|---|---|---|---|
 | `error.400.bad_request` | 400 | — | `fix_input` | Solicitud incorrecta |
 | `error.400.captcha_invalid` | 400 | — | `retry` | La verificación del captcha ha fallado. Inténtalo de nuevo. |
 | `error.400.captcha_required` | 400 | — | `retry` | Se requiere el token del captcha. |
+| `error.400.expected_account_invalid` | 400 | — | `bug` | La cuenta esperada no es un identificador de cuenta válido |
 | `error.400.expected_list` | 400 | — | `fix_input` | Se esperaba una lista de elementos |
 | `error.400.field.blank` | 400 | `field` | `fix_input` | {field} no puede estar vacío |
 | `error.400.field.does_not_exist` | 400 | `field` | `fix_input` | {field} no existe |
@@ -52,6 +53,7 @@
 | `error.403.forbidden` | 403 | — | `retry` | No tienes permiso para realizar esta acción |
 | `error.403.network_blocked` | 403 | — | `contact_support` | No se permiten solicitudes desde esta red. |
 | `error.403.posts_forbidden` | 403 | — | `retry` | No puedes hacer esto aquí |
+| `error.403.posts_image_not_owned` | 403 | — | `retry` | Adjunta archivos que hayas subido tú |
 | `error.403.posts_write_requires_account` | 403 | — | `reauthenticate` | Inicia sesión para publicar |
 | `error.403.verification_enrollment_required` | 403 | — | `verify` | Es necesario registrar un factor de verificación. |
 | `error.403.verification_required` | 403 | — | `verify` | Se requiere verificación adicional |
@@ -62,6 +64,7 @@
 | `error.405.method_not_allowed` | 405 | — | `retry` | Método no permitido |
 | `error.406.not_acceptable` | 406 | — | `retry` | No aceptable |
 | `error.408.request_timeout` | 408 | — | `retry` | Tiempo de espera de la solicitud agotado |
+| `error.409.account_mismatch` | 409 | — | `reauthenticate` | Esta solicitud se hizo para una cuenta que no tiene la sesión iniciada aquí |
 | `error.409.conflict` | 409 | — | `fix_input` | El recurso ya existe |
 | `error.409.posts_client_key_reused` | 409 | — | `fix_input` | Esta clave de solicitud ya se usó en otro lugar; envía una nueva |
 | `error.409.posts_not_assignable` | 409 | — | `fix_input` | Solo se puede asignar una publicación ya publicada |
@@ -83,3 +86,4 @@
 | `error.503.posts_assignees_unavailable` | 503 | — | `contact_support` | La lista de personas asignables no está disponible aquí |
 | `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Ahora no se pueden comprobar los destinatarios; inténtalo en breve |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | El debate no está disponible por el momento; inténtalo de nuevo en breve |
+| `error.503.posts_image_unavailable` | 503 | — | `wait_and_retry` | Ahora no se pueden comprobar los archivos; inténtalo en breve |

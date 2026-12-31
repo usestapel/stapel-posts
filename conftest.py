@@ -163,3 +163,13 @@ def audience_fns(settings):
     finally:
         resolver.uninstall()
         recipients.uninstall()
+
+
+@pytest.fixture
+def without_cdn(monkeypatch):
+    """A deployment without a CDN: none of its Functions is registered."""
+    from stapel_core.comm import function_registry
+
+    for table in (function_registry._providers, function_registry._schemas):
+        for name in [n for n in table if n.startswith("cdn.")]:
+            monkeypatch.delitem(table, name)

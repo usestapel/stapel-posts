@@ -92,6 +92,10 @@
       "hash": "b9e164103400f882",
       "origin": "llm"
     },
+    "error.403.posts_image_not_owned": {
+      "hash": "5b1a8abedb4f7c15",
+      "origin": "llm"
+    },
     "error.403.posts_write_requires_account": {
       "hash": "8e1abda857bee8f3",
       "origin": "llm"
@@ -138,6 +142,10 @@
     },
     "error.503.posts_discussion_unavailable": {
       "hash": "78cf8e9aa6e5db76",
+      "origin": "llm"
+    },
+    "error.503.posts_image_unavailable": {
+      "hash": "5aeeb898bbc28f1f",
       "origin": "llm"
     }
   },
@@ -234,6 +242,10 @@
       "hash": "b9e164103400f882",
       "origin": "llm"
     },
+    "error.403.posts_image_not_owned": {
+      "hash": "5b1a8abedb4f7c15",
+      "origin": "llm"
+    },
     "error.403.posts_write_requires_account": {
       "hash": "8e1abda857bee8f3",
       "origin": "llm"
@@ -280,6 +292,10 @@
     },
     "error.503.posts_discussion_unavailable": {
       "hash": "78cf8e9aa6e5db76",
+      "origin": "llm"
+    },
+    "error.503.posts_image_unavailable": {
+      "hash": "5aeeb898bbc28f1f",
       "origin": "llm"
     }
   }

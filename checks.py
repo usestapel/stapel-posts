@@ -27,6 +27,8 @@
 - W004  the scope provider does not implement ``members_holding``: the
         assignee picker (``GET posts/<id>/assignees/``) answers 503
         ``posts_assignees_unavailable``.
+- W006  a stapel-cdn is configured here and its ``cdn.ownership`` cannot be
+        reached: images cannot be added to posts (503).
 - W005  a kind with a lifecycle leaves ``author_unpublish`` /
         ``author_delete`` absent, None or blank: the default ``always`` lets its author withdraw a
         tracked post from the queue at any stage.
@@ -358,3 +360,23 @@ def check_discussion(app_configs, **kwargs):
             id="stapel_posts.W001",
         )]
     return []
+
+
+@checks.register(checks.Tags.security)
+def check_image_ownership(app_configs, **kwargs):
+    """W006. Decided for ``inprocess`` and ``http``; over a bus nothing at boot
+    can see the provider, and the WARNING of the refused write is the signal."""
+    from stapel_core.comm import function_unreachable_reason
+
+    from .services.media import OWNERSHIP_FUNCTION, cdn_configured
+
+    reason = function_unreachable_reason(OWNERSHIP_FUNCTION)
+    if not reason or not cdn_configured():
+        return []
+    return [checks.Warning(
+        f"{OWNERSHIP_FUNCTION} is not reachable here ({reason}). Adding an image to a post will "
+        "answer error.503.posts_image_unavailable.",
+        hint="Upgrade stapel-cdn to >= 0.31.0 and, over http, route cdn.ownership like "
+             "cdn.describe_many.",
+        id="stapel_posts.W006",
+    )]

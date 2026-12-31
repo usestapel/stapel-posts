@@ -1,12 +1,13 @@
 # Errors — Русский
 
-`79` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
+`83` error keys. Canonical texts live in the code (`register_service_errors`); localized texts in `translations/errors.ru.json`.
 
 | Код | Статус | Параметры | Действие | Текст |
 |---|---|---|---|---|
 | `error.400.bad_request` | 400 | — | `fix_input` | Некорректный запрос |
 | `error.400.captcha_invalid` | 400 | — | `retry` | Проверка капчи не пройдена. Пожалуйста, попробуйте ещё раз. |
 | `error.400.captcha_required` | 400 | — | `retry` | Требуется токен капчи. |
+| `error.400.expected_account_invalid` | 400 | — | `bug` | Ожидаемый аккаунт указан в недопустимом формате |
 | `error.400.expected_list` | 400 | — | `fix_input` | Ожидался список элементов |
 | `error.400.field.blank` | 400 | `field` | `fix_input` | Поле «{field}» не может быть пустым |
 | `error.400.field.does_not_exist` | 400 | `field` | `fix_input` | «{field}» не существует |
@@ -52,6 +53,7 @@
 | `error.403.forbidden` | 403 | — | `retry` | У вас нет прав для выполнения этого действия |
 | `error.403.network_blocked` | 403 | — | `contact_support` | Запросы из этой сети не разрешены. |
 | `error.403.posts_forbidden` | 403 | — | `retry` | Здесь вам это недоступно |
+| `error.403.posts_image_not_owned` | 403 | — | `retry` | Прикрепите файлы, которые загрузили вы сами |
 | `error.403.posts_write_requires_account` | 403 | — | `reauthenticate` | Войдите, чтобы публиковать |
 | `error.403.verification_enrollment_required` | 403 | — | `verify` | Требуется регистрация фактора подтверждения. |
 | `error.403.verification_required` | 403 | — | `verify` | Требуется дополнительная проверка |
@@ -62,6 +64,7 @@
 | `error.405.method_not_allowed` | 405 | — | `retry` | Метод не разрешён |
 | `error.406.not_acceptable` | 406 | — | `retry` | Недопустимый формат ответа |
 | `error.408.request_timeout` | 408 | — | `retry` | Время ожидания запроса истекло |
+| `error.409.account_mismatch` | 409 | — | `reauthenticate` | Запрос отправлен от имени аккаунта, в который здесь не выполнен вход |
 | `error.409.conflict` | 409 | — | `fix_input` | Ресурс уже существует |
 | `error.409.posts_client_key_reused` | 409 | — | `fix_input` | Этот ключ запроса уже использован в другом месте, отправьте новый |
 | `error.409.posts_not_assignable` | 409 | — | `fix_input` | Назначить исполнителя можно только опубликованному посту |
@@ -83,3 +86,4 @@
 | `error.503.posts_assignees_unavailable` | 503 | — | `contact_support` | Список тех, кого можно назначить, здесь недоступен |
 | `error.503.posts_audience_unavailable` | 503 | — | `wait_and_retry` | Сейчас нельзя проверить получателей, попробуйте чуть позже |
 | `error.503.posts_discussion_unavailable` | 503 | — | `wait_and_retry` | Обсуждение временно недоступно, попробуйте чуть позже |
+| `error.503.posts_image_unavailable` | 503 | — | `wait_and_retry` | Сейчас нельзя проверить файлы, попробуйте чуть позже |

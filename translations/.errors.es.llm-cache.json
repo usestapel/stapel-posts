@@ -91,6 +91,10 @@
     "hash": "b9e164103400f882",
     "text": "No puedes hacer esto aquí"
   },
+  "error.403.posts_image_not_owned": {
+    "hash": "5b1a8abedb4f7c15",
+    "text": "Adjunta archivos que hayas subido tú"
+  },
   "error.403.posts_write_requires_account": {
     "hash": "8e1abda857bee8f3",
     "text": "Inicia sesión para publicar"
@@ -138,5 +142,9 @@
   "error.503.posts_discussion_unavailable": {
     "hash": "78cf8e9aa6e5db76",
     "text": "El debate no está disponible por el momento; inténtalo de nuevo en breve"
+  },
+  "error.503.posts_image_unavailable": {
+    "hash": "5aeeb898bbc28f1f",
+    "text": "Ahora no se pueden comprobar los archivos; inténtalo en breve"
   }
 }
